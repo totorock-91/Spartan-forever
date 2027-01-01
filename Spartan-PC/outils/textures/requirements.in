@@ -1,0 +1,9 @@
+# Les bibliothèques des outils de textures. Après un changement ici, refaites requirements.txt, qui fige aussi leurs dépendances :
+#   uv pip compile --python-version 3.13 --generate-hashes requirements.in -o requirements.txt
+etcpak==0.9.15
+numpy==2.6.0
+onnx==1.24.0
+onnxruntime==1.32.0
+pillow==13.0.0
+texture2ddecoder==1.0.6
+xxhash==4.1.0

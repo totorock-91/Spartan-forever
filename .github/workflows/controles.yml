@@ -1,0 +1,40 @@
+# Les contrôles qui n'ont pas besoin du jeu. La construction, elle, demande l'image du disque : elle se fait sur le PC du joueur.
+name: Contrôles
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - name: Scripts bash
+        run: shellcheck -x setup.sh Spartan-PC/Spartan.sh Spartan-PC/outils/*.sh
+      - name: Python
+        run: uvx ruff@0.17.8 check
+      - name: Tests
+        env:
+          KIT: ${{ runner.temp }}/kit
+        run: uv run --no-project -p 3.13 --with-requirements Spartan-PC/outils/textures/requirements.txt --with pytest==9.2.0 pytest
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - name: Tests, dont Spartan.cmd et textures.cmd
+        env:
+          PC_NEUF: 1  # essaie aussi textures.cmd sans uv, avec les vrais téléchargements
+        run: uv run --no-project -p 3.13 --with-requirements Spartan-PC/outils/textures/requirements.txt --with pytest==9.2.0 pytest

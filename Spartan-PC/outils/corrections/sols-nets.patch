@@ -1,0 +1,31 @@
+diff --git a/pcsx2-gs/pcsx2/GS/Renderers/HW/GSTextureCache.cpp b/pcsx2-gs/pcsx2/GS/Renderers/HW/GSTextureCache.cpp
+index a8cd538..caf3c0a 100644
+--- a/pcsx2-gs/pcsx2/GS/Renderers/HW/GSTextureCache.cpp
++++ b/pcsx2-gs/pcsx2/GS/Renderers/HW/GSTextureCache.cpp
+@@ -7149,7 +7149,10 @@ GSTextureCache::HashCacheEntry* GSTextureCache::LookupHashCache(const GIFRegTEX0
+ 			}
+ 		}
+ 
+-		tex->ClearMipmapGenerationFlag();
++		// ps2-native-recomp: with basic mipmapping (tlevels -1) only the base level is there yet, the others are to be generated.
++		// Without this test they were read as they lay in video memory: a white screen behind the credits.
++		if (tlevels > 0)
++			tex->ClearMipmapGenerationFlag();
+ 	}
+ 
+ 	// remove the palette hash when using paltex/indexed
+diff --git a/runtime/src/gs/pcsx2/game_list.cpp b/runtime/src/gs/pcsx2/game_list.cpp
+index 1ed3914..fcb66a4 100644
+--- a/runtime/src/gs/pcsx2/game_list.cpp
++++ b/runtime/src/gs/pcsx2/game_list.cpp
+@@ -134,6 +134,10 @@ Result set_fix(Options& gs, std::string_view name, std::string_view text, bool o
+ 		return Result::set;
+ 	}
+ 
++	// The player's only: PCSX2 has it among its settings, not in the list. 16 keeps floors sharp far away, with mipmap=0,trilinearFiltering=2.
++	if (name == "anisotropy" && own)
++		return ranged(gs.MaxAnisotropy, value, static_cast<u8>(16));
++
+ 	if (name == "trilinearFiltering")
+ 	{
+ 		TriFiltering wanted;

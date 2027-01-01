@@ -1,0 +1,329 @@
+diff --git a/pcsx2-gs/pcsx2/Config.h b/pcsx2-gs/pcsx2/Config.h
+index 9dea7da..348f10f 100644
+--- a/pcsx2-gs/pcsx2/Config.h
++++ b/pcsx2-gs/pcsx2/Config.h
+@@ -872,6 +872,7 @@ struct Pcsx2Config
+ 		GSCASMode CASMode = DEFAULT_CAS_MODE;
+ 		u8 Dithering = 2;
+ 		u8 MaxAnisotropy = 0;
++		bool WholePicture = true; // ps2-native-recomp: GSRendererHW::KeepWholePicture
+ 		u8 TVShader = 0;
+ 		s16 GetSkipCountFunctionId = -1;
+ 		s16 BeforeDrawFunctionId = -1;
+diff --git a/pcsx2-gs/pcsx2/GS/Renderers/Common/GSDevice.cpp b/pcsx2-gs/pcsx2/GS/Renderers/Common/GSDevice.cpp
+index dc77e2f..45a8db8 100644
+--- a/pcsx2-gs/pcsx2/GS/Renderers/Common/GSDevice.cpp
++++ b/pcsx2-gs/pcsx2/GS/Renderers/Common/GSDevice.cpp
+@@ -1066,6 +1066,16 @@ void GSDevice::FXAA()
+ 	}
+ }
+ 
++void GSDevice::Dim(float light)
++{
++	if (ResizeRenderTarget(&m_target_tmp, m_current->GetWidth(), m_current->GetHeight(), false, false))
++	{
++		const GSVector4 params(light, 1.0f, 1.0f, 1.0f); // contrast, saturation and gamma as they are
++		DoShadeBoost(m_current, m_target_tmp, params.v);
++		m_current = m_target_tmp;
++	}
++}
++
+ void GSDevice::ShadeBoost()
+ {
+ 	if (ResizeRenderTarget(&m_target_tmp, m_current->GetWidth(), m_current->GetHeight(), false, false))
+diff --git a/pcsx2-gs/pcsx2/GS/Renderers/Common/GSDevice.h b/pcsx2-gs/pcsx2/GS/Renderers/Common/GSDevice.h
+index fd357f8..b8cd492 100644
+--- a/pcsx2-gs/pcsx2/GS/Renderers/Common/GSDevice.h
++++ b/pcsx2-gs/pcsx2/GS/Renderers/Common/GSDevice.h
+@@ -1707,6 +1707,7 @@ public:
+ 	void Interlace(const GSVector2i& ds, int field, int mode, float yoffset);
+ 	void FXAA();
+ 	void ShadeBoost();
++	void Dim(float light); // ps2-native-recomp: the finished picture darker, for GSRenderer::Merge
+ 	void Resize(int width, int height);
+ 
+ 	void CAS(GSTexture*& tex, GSVector4i& src_rect, GSVector4& src_uv, const GSVector4& draw_rect, bool sharpen_only);
+diff --git a/pcsx2-gs/pcsx2/GS/Renderers/Common/GSRenderer.cpp b/pcsx2-gs/pcsx2/GS/Renderers/Common/GSRenderer.cpp
+index 0837569..5d2809f 100644
+--- a/pcsx2-gs/pcsx2/GS/Renderers/Common/GSRenderer.cpp
++++ b/pcsx2-gs/pcsx2/GS/Renderers/Common/GSRenderer.cpp
+@@ -29,6 +29,7 @@
+ #include <deque>
+ #include <thread>
+ #include <mutex>
++#include <utility>
+ 
+ #ifdef PCSX2_GS_LIBRARY // ps2-native-recomp: see BeginPresentFrame
+ #include "ps2_loss.h"
+@@ -160,6 +161,16 @@ bool GSRenderer::Merge(int field)
+ 
+ 	s_n++;
+ 
++	// ps2-native-recomp: the whole picture in place of the field that the game shrank it into, when every circuit shows that field
++	const WholePicture* whole = nullptr;
++	if (isReallyInterlaced() && m_regs->SMODE2.FFMD && !feedback_merge && !m_scanmask_used)
++		whole = GetWholePicture(PCRTCDisplays.PCRTCDisplays[tex[0] ? 0 : 1].Block());
++	if (whole && tex[0] && tex[1] && PCRTCDisplays.PCRTCDisplays[0].Block() != PCRTCDisplays.PCRTCDisplays[1].Block())
++		whole = nullptr;
++	for (int i = 0; i < 2 && whole; i++)
++		if (tex[i])
++			tex[i] = whole->texture, tex_scale[i] = whole->scale;
++
+ 	GSVector4 src_gs_read[2];
+ 	GSVector4 dst[3];
+ #ifdef PCSX2_GS_LIBRARY // ps2-native-recomp: how far down a field's picture starts, see below
+@@ -193,9 +204,11 @@ bool GSRenderer::Merge(int field)
+ 
+ 		// src_gs_read is the size which we're really reading from GS memory.
+ 		src_gs_read[i] = ((GSVector4(curCircuit.framebufferRect) + GSVector4(0, y_offset[i], 0, y_offset[i])) * scale) / GSVector4(tex[i]->GetSize()).xyxy();
++		if (whole)
++			src_gs_read[i] = GSVector4(curCircuit.framebufferRect) / GSVector4(whole->field).xyxy();
+ 
+ 		float interlace_offset = 0.0f;
+-		if (isReallyInterlaced() && m_regs->SMODE2.FFMD && !is_bob && !GSConfig.DisableInterlaceOffset && GSConfig.InterlaceMode != GSInterlaceMode::Off)
++		if (isReallyInterlaced() && m_regs->SMODE2.FFMD && !whole && !is_bob && !GSConfig.DisableInterlaceOffset && GSConfig.InterlaceMode != GSInterlaceMode::Off)
+ 		{
+ 			interlace_offset = (scale.y) * static_cast<float>(field ^ field2);
+ 		}
+@@ -236,6 +249,9 @@ bool GSRenderer::Merge(int field)
+ 	fs = GSVector2i(static_cast<int>(static_cast<float>(resolution.x) * GetUpscaleMultiplier()),
+ 		static_cast<int>(static_cast<float>(resolution.y) * GetUpscaleMultiplier()));
+ 
++	if (whole)
++		fs.y -= static_cast<int>(static_cast<float>(WholePicture::unused) * GetUpscaleMultiplier()); // the window is filled by the rest
++
+ 	m_real_size = GSVector2i(fs.x, fs.y);
+ 
+ 	if ((tex[0] == tex[1]) && (src_gs_read[0] == src_gs_read[1]).alltrue() && (dst[0] == dst[1]).alltrue() &&
+@@ -272,12 +288,21 @@ bool GSRenderer::Merge(int field)
+ 	}
+ #endif
+ 
+-	if (isReallyInterlaced() && GSConfig.InterlaceMode != GSInterlaceMode::Off)
++	if (isReallyInterlaced() && GSConfig.InterlaceMode != GSInterlaceMode::Off && !whole)
+ 	{
+ 		const float offset = is_bob ? (tex[1] ? tex_scale[1] : tex_scale[0]) : 0.0f;
+ 
++		// The first field after a whole picture: the older ones still lie in the four places of the deinterlacer, so it fills them all.
++		for (int i = m_whole_shown ? 3 : 0; i > 0; i--)
++			g_gs_device->Interlace(fs, (field ^ field2 ^ i) & 1, mode, offset);
+ 		g_gs_device->Interlace(fs, field ^ field2, mode, offset);
+ 	}
++	if (whole && whole->light != 1.0f)
++		g_gs_device->Dim(whole->light);
++	m_whole_shown = whole != nullptr;
++	static bool said = false;
++	if (whole && !std::exchange(said, true))
++		std::fprintf(stderr, "[gs] the game's whole pictures are shown, not the half-height ones it makes for a TV (PS2_GS_FIXES=wholePicture=0 shows those)\n");
+ 
+ 	if (GSConfig.ShadeBoost)
+ 		g_gs_device->ShadeBoost();
+diff --git a/pcsx2-gs/pcsx2/GS/Renderers/Common/GSRenderer.h b/pcsx2-gs/pcsx2/GS/Renderers/Common/GSRenderer.h
+index 5f6f8d4..d57232e 100644
+--- a/pcsx2-gs/pcsx2/GS/Renderers/Common/GSRenderer.h
++++ b/pcsx2-gs/pcsx2/GS/Renderers/Common/GSRenderer.h
+@@ -19,6 +19,7 @@ private:
+ 	std::string m_snapshot;
+ 	u32 m_dump_frames = 0;
+ 	u32 m_skipped_duplicate_frames = 0;
++	bool m_whole_shown = false; // ps2-native-recomp: the last picture was a whole one, not a field
+ 
+ 	// Tracking draw counters for idle frame detection.
+ 	u64 m_last_draw_n = 0;
+@@ -29,6 +30,15 @@ protected:
+ 
+ 	virtual GSTexture* GetOutput(int i, float& scale, int& y_offset) = 0;
+ 	virtual GSTexture* GetFeedbackOutput(float& scale) { return nullptr; }
++	// ps2-native-recomp: a picture that the game shrank into a half-height buffer for a TV (GSRendererHW::KeepWholePicture)
++	struct WholePicture
++	{
++		GSTexture* texture = nullptr;
++		float scale = 1.0f, light = 1.0f; // light: less than 1 while the game fades to black
++		GSVector2i field{0, 0}; // the size of the half-height one
++		static constexpr int unused = 4; // lines at the bottom that Spartan: Total Warrior leaves black while it is played; a TV hid them
++	};
++	virtual const WholePicture* GetWholePicture(u32 block) { return nullptr; } // for the buffer at this block; nullptr: show the buffer itself
+ 
+ public:
+ 	GSRenderer();
+diff --git a/pcsx2-gs/pcsx2/GS/Renderers/HW/GSRendererHW.cpp b/pcsx2-gs/pcsx2/GS/Renderers/HW/GSRendererHW.cpp
+index bc67b2c..94bba84 100644
+--- a/pcsx2-gs/pcsx2/GS/Renderers/HW/GSRendererHW.cpp
++++ b/pcsx2-gs/pcsx2/GS/Renderers/HW/GSRendererHW.cpp
+@@ -48,12 +48,15 @@ GSRendererHW::~GSRendererHW()
+ 
+ void GSRendererHW::Destroy()
+ {
++	DropWholePicture();
+ 	g_texture_cache->RemoveAll(true, true, true);
+ 	GSRenderer::Destroy();
+ }
+ 
+ void GSRendererHW::PurgeTextureCache(bool sources, bool targets, bool hash_cache)
+ {
++	if (targets)
++		DropWholePicture();
+ 	g_texture_cache->RemoveAll(sources, targets, hash_cache);
+ }
+ 
+@@ -84,10 +87,84 @@ void GSRendererHW::Reset(bool hardware_reset)
+ 		g_texture_cache->ReadbackAll();
+ 
+ 	g_texture_cache->RemoveAll(true, true, true);
++	DropWholePicture();
+ 
+ 	GSRenderer::Reset(hardware_reset);
+ }
+ 
++// ps2-native-recomp: some games draw a whole picture, 448 lines, and then shrink it into a buffer of 224 lines, one field for a TV. Half of the
++// height is lost that way at every resolution, and two pictures are mixed to put the fields together. The step is recognised by what it
++// does: opaque sprites fill the shown half-height buffer from another buffer, one to one across and two to one down. The whole picture is
++// finished at that moment. It is kept, and GSRenderer::Merge shows it until something else is drawn into that buffer.
++void GSRendererHW::KeepWholePicture()
++{
++	if (!GSConfig.WholePicture || !m_regs->SMODE2.INT || !m_regs->SMODE2.FFMD)
++		return;
++	const GIFRegFRAME& FRAME = m_cached_ctx.FRAME;
++	const GIFRegTEX0& TEX0 = m_cached_ctx.TEX0;
++	const GSRegDISPFB* shown = nullptr;
++	const GSRegDISPLAY* display = nullptr;
++	for (int i = 0; i < 2 && !shown; i++)
++		if ((i ? m_regs->PMODE.EN2 : m_regs->PMODE.EN1) && m_regs->DISP[i].DISPFB.FBP == FRAME.FBP)
++			shown = &m_regs->DISP[i].DISPFB, display = &m_regs->DISP[i].DISPLAY;
++	if (!shown)
++		return;
++
++	const int width = (display->DW + 1) / (display->MAGH + 1), height = (display->DH + 1) / (display->MAGV + 1) & ~1;
++	const bool plain = PRIM->TME && PRIM->FST && !PRIM->FGE && m_vt.m_primclass == GS_SPRITE_CLASS && IsOpaque() && !m_cached_ctx.TEST.DATE &&
++	                   (!m_cached_ctx.TEST.ATE || m_cached_ctx.TEST.ATST == ATST_ALWAYS) && IsDepthAlwaysPassing() && !(FRAME.FBMSK & 0xFFFFFF);
++	const bool colours = (TEX0.PSM == PSMCT32 || TEX0.PSM == PSMCT24) && TEX0.TBW == FRAME.FBW && TEX0.TBP0 != FRAME.Block() &&
++	                     (TEX0.TFX == TFX_DECAL || (TEX0.TFX == TFX_MODULATE && (m_vt.m_eq.rgba & 0xFFF) == 0xFFF));
++	const int light = TEX0.TFX == TFX_DECAL ? 0x80 : m_vt.m_min.c.r; // of 0x80; the game fades to black with the colour of this copy
++	if (!plain || !colours || width <= 0 || height <= 0 || FRAME.FBW != shown->FBW || (TEX0.TFX == TFX_MODULATE && (m_vt.m_min.c.g != light || m_vt.m_min.c.b != light)))
++		return;
++
++	// sixteenths of a pixel; half a pixel aside is the filter, a line aside the other field
++	const GSVertex* const v = m_vertex->buff;
++	const int ox = m_context->XYOFFSET.OFX, oy = m_context->XYOFFSET.OFY;
++	int covered = 0;
++	for (u32 i = 0; i + 1 < m_index->tail; i += 2)
++	{
++		const GSVertex &a = v[m_index->buff[i]], &b = v[m_index->buff[i + 1]];
++		const int x0 = a.XYZ.X - ox, y0 = a.XYZ.Y - oy, x1 = b.XYZ.X - ox, y1 = b.XYZ.Y - oy;
++		if (y0 != 0 || y1 != height * 8 || x1 <= x0 || std::abs(a.U - x0) > 16 || std::abs((b.U - a.U) - (x1 - x0)) > 8 || a.V > 32 || std::abs(b.V - a.V - height * 16) > 16)
++			return;
++		covered += x1 - x0;
++	}
++	if (covered < width * 16)
++		return;
++
++	const GSVector4i area(0, 0, width, height);
++	GSTextureCache::Target* const from = g_texture_cache->GetExactTarget(TEX0.TBP0, TEX0.TBW, GSTextureCache::RenderTarget,
++		GSLocalMemory::GetEndBlockAddress(TEX0.TBP0, TEX0.TBW, TEX0.PSM, area));
++	if (!from || from->m_TEX0.TBP0 != TEX0.TBP0 || !from->m_texture)
++		return;
++	from->Update();
++	const GSVector4i pixels(GSVector4(area) * from->m_scale);
++	if (from->m_texture->GetWidth() < pixels.z || from->m_texture->GetHeight() < pixels.w)
++		return;
++	GSTexture*& kept = m_whole.texture;
++	if (kept && (kept->GetWidth() != pixels.z || kept->GetHeight() != pixels.w || kept->GetFormat() != from->m_texture->GetFormat()))
++		DropWholePicture();
++	if (!kept && !(kept = g_gs_device->CreateRenderTarget(pixels.z, pixels.w, from->m_texture->GetFormat(), false)))
++		return;
++	g_gs_device->CopyRect(from->m_texture, kept, pixels, 0, 0);
++	m_whole.scale = from->m_scale;
++	m_whole.light = light / 128.0f;
++	m_whole.field = GSVector2i(width, height / 2);
++	m_whole_block = FRAME.Block();
++	m_whole_end = GSLocalMemory::GetEndBlockAddress(m_whole_block, FRAME.FBW, FRAME.PSM, GSVector4i(0, 0, width, height / 2)) + 1;
++	m_whole_valid = true;
++}
++
++void GSRendererHW::DropWholePicture()
++{
++	if (m_whole.texture)
++		g_gs_device->Recycle(m_whole.texture);
++	m_whole = {};
++	m_whole_valid = false;
++}
++
+ void GSRendererHW::UpdateSettings(const Pcsx2Config::GSOptions& old_config)
+ {
+ 	GSRenderer::UpdateSettings(old_config);
+@@ -2275,6 +2352,8 @@ void GSRendererHW::InvalidateVideoMem(const GIFRegBITBLTBUF& BITBLTBUF, const GS
+ {
+ 	// printf("HW: [%d] InvalidateVideoMem %d,%d - %d,%d %05x (%d)\n", static_cast<int>(g_perfmon.GetFrame()), r.left, r.top, r.right, r.bottom, static_cast<int>(BITBLTBUF.DBP), static_cast<int>(BITBLTBUF.DPSM));
+ 
++	WrittenAt(BITBLTBUF.DBP); // ps2-native-recomp: KeepWholePicture
++
+ 	// This is gross, but if the EE write loops, we need to split it on the 2048 border.
+ 	GSVector4i rect = r;
+ 	bool loop_h = false;
+@@ -2348,6 +2427,7 @@ void GSRendererHW::Move()
+ 
+ 	if (m_env.TRXDIR.XDIR == 3)
+ 		return;
++	WrittenAt(m_env.BITBLTBUF.DBP); // ps2-native-recomp: KeepWholePicture
+ 
+ 	const int sx = m_env.TRXPOS.SSAX;
+ 	const int sy = m_env.TRXPOS.SSAY;
+@@ -2775,6 +2855,7 @@ void GSRendererHW::Draw()
+ 		GL_INS("HW: Warning skipping a draw call (%lld)", s_n);
+ 		return;
+ 	}
++	WrittenAt(m_cached_ctx.FRAME.Block());
+ 
+ 	// Sometimes everything will get reset and it will draw a single black point in the top left corner,
+ 	// which can cause invalid targets to be created, so might as well skip it.
+@@ -3033,6 +3114,7 @@ void GSRendererHW::Draw()
+ 		else
+ 			DevCon.Warning("HW: Error resolving colclip texture for pre-draw resolve");
+ 	}
++	KeepWholePicture();
+ 
+ 	const bool draw_sprite_tex = PRIM->TME && (m_vt.m_primclass == GS_SPRITE_CLASS);
+ 
+diff --git a/pcsx2-gs/pcsx2/GS/Renderers/HW/GSRendererHW.h b/pcsx2-gs/pcsx2/GS/Renderers/HW/GSRendererHW.h
+index 4ee9d55..58a1bc7 100644
+--- a/pcsx2-gs/pcsx2/GS/Renderers/HW/GSRendererHW.h
++++ b/pcsx2-gs/pcsx2/GS/Renderers/HW/GSRendererHW.h
+@@ -304,6 +304,13 @@ private:
+ 	int m_skip = 0;
+ 	int m_skip_offset = 0;
+ 
++	void KeepWholePicture();
++	void DropWholePicture();
++	void WrittenAt(u32 block) { m_whole_valid &= block < m_whole_block || block >= m_whole_end; }
++	WholePicture m_whole;
++	u32 m_whole_block = 0, m_whole_end = 0; // the buffer it was shrunk into, and the block after it
++	bool m_whole_valid = false; // nothing else was written there since
++
+ 	bool m_process_texture = false;
+ 	bool m_downscale_source = false;
+ 
+@@ -383,6 +390,7 @@ public:
+ 
+ 	void PurgeTextureCache(bool sources, bool targets, bool hash_cache) override;
+ 	void ReadbackTextureCache() override;
++	const WholePicture* GetWholePicture(u32 block) override { return m_whole_valid && block == m_whole_block ? &m_whole : nullptr; }
+ 
+ 	GSTexture* LookupPaletteSource(u32 CBP, u32 CPSM, u32 CBW, GSVector2i& offset, float* scale, const GSVector2i& size) override;
+ 
+diff --git a/runtime/src/gs/pcsx2/game_list.cpp b/runtime/src/gs/pcsx2/game_list.cpp
+index 1e84499..1ed3914 100644
+--- a/runtime/src/gs/pcsx2/game_list.cpp
++++ b/runtime/src/gs/pcsx2/game_list.cpp
+@@ -175,6 +175,12 @@ Result set_fix(Options& gs, std::string_view name, std::string_view text, bool o
+ 			gs.AccurateBlendingUnit = name[1] == 'i' ? std::max(gs.AccurateBlendingUnit, limit) : std::min(gs.AccurateBlendingUnit, limit);
+ 		return result;
+ 	}
++	// 0: the picture of a TV, half as high, where the game makes one from a whole one (GSRendererHW::KeepWholePicture)
++	if (name == "wholePicture" && own)
++	{
++		gs.WholePicture = value > 0;
++		return Result::set;
++	}
+ 	if (name == "recommendedBlendingLevel" || name == "recommendedAccurateAlphaTest" || name == "recommendedHWAA1")
+ 		return Result::hint;
+ 	return Result::unknown;

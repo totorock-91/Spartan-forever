@@ -1,0 +1,36 @@
+name: A problem / Un problème
+description: The game does not build, does not start, or shows something wrong. / Le jeu ne se construit pas, ne démarre pas ou affiche mal quelque chose.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or French, as you like. / En français ou en anglais, comme vous voulez.
+        **Never attach the disc image, the textures or a program you built.** / **N'envoyez jamais l'image du disque, les textures ou un programme que vous avez construit.**
+  - type: textarea
+    id: quoi
+    attributes:
+      label: What happened? / Que s'est-il passé ?
+      description: What you did, what you saw, what you expected. / Ce que vous avez fait, ce que vous avez vu, ce que vous attendiez.
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Version
+      description: What `Spartan.sh --version` or `Spartan.exe --version` says. / Ce que dit `Spartan.sh --version` ou `Spartan.exe --version`.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: systeme
+    attributes:
+      label: System and graphics card / Système et carte graphique
+      placeholder: Windows 11, NVIDIA GeForce RTX 3060
+    validations:
+      required: true
+  - type: textarea
+    id: journal
+    attributes:
+      label: Log / Journal
+      description: The newest file of `Spartan-PC/partie/logs`, or the end of the build log. It may contain your user name. / Le dernier fichier de `Spartan-PC/partie/logs`, ou la fin du journal de construction. Il peut contenir votre nom d'utilisateur.
+      render: text

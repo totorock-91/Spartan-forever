@@ -1,0 +1,364 @@
+diff --git a/host/keymap.cpp b/host/keymap.cpp
+index 439dfbf..b7f87a7 100644
+--- a/host/keymap.cpp
++++ b/host/keymap.cpp
+@@ -191,6 +191,8 @@ std::string with_sharp_2d(const std::string &file_text, int sharp) { return with
+ 
+ std::string with_widescreen(const std::string &file_text, bool on) { return with_line(file_text, "widescreen", std::string("widescreen = ") + (on ? "on" : "off")); }
+ 
++std::string with_fps(const std::string &file_text, bool on) { return with_line(file_text, "fpscounter", std::string("fps_counter = ") + (on ? "on" : "off")); }
++
+ const char *deinterlace_word(int mode) {
+     static const char *const kNames[] = {"auto", "off", "blend"};
+     return kNames[mode < 0 ? 0 : (mode > 2 ? 2 : mode)];
+@@ -390,7 +392,7 @@ void restore_default_pad_inputs(Config &config, std::vector<int> &changed) {
+ }
+ 
+ bool is_reserved(int input) {
+-    return input == SDL_SCANCODE_F1 || input == SDL_SCANCODE_F2 || input == SDL_SCANCODE_F5 || input == SDL_SCANCODE_F8 || input == SDL_SCANCODE_F9 || input == SDL_SCANCODE_F11;
++    return input == SDL_SCANCODE_F1 || input == SDL_SCANCODE_F2 || input == SDL_SCANCODE_F3 || input == SDL_SCANCODE_F5 || input == SDL_SCANCODE_F8 || input == SDL_SCANCODE_F9 || input == SDL_SCANCODE_F11;
+ }
+ 
+ Config defaults() {
+@@ -551,6 +553,13 @@ void parse(const std::string &text, Config &config, std::vector<std::string> &pr
+             else bad("widescreen is on or off, ignored");
+             continue;
+         }
++        if (name == "fpscounter") {
++            const std::string v = squash(value);
++            if (v == "on" || v == "yes" || v == "1") config.fps = true;
++            else if (v == "off" || v == "no" || v == "0") config.fps = false;
++            else bad("fps_counter is on or off, ignored");
++            continue;
++        }
+         if (name == "deinterlace") {
+             const std::string v = squash(value);
+             if (v == "auto" || v == "weave" || v == "0") config.deinterlace = 0;
+@@ -678,7 +687,7 @@ void parse(const std::string &text, Config &config, std::vector<std::string> &pr
+             if (!lookup(token, input)) {
+                 bad("'" + token + "' is not a key or mouse button, that one is ignored");
+             } else if (is_reserved(input)) {
+-                bad("'" + token + "' is one of the program's own keys (F1, F2, F5, F8, F9, F11), that one is ignored");
++                bad("'" + token + "' is one of the program's own keys (F1, F2, F3, F5, F8, F9, F11), that one is ignored");
+             } else if (std::find(inputs.begin(), inputs.end(), input) == inputs.end()) {
+                 inputs.push_back(input);
+             }
+@@ -725,8 +734,8 @@ std::string default_file_text() {
+         "# Keys are written the English way: Space, Enter, Esc, Tab, Left Shift, Left Ctrl, Backspace, Up, Down, A, B, 1, 2, ...\n"
+         "# and mean the place on the keyboard, whatever is printed there: on a German keyboard 'Z' is the key labelled Y.\n"
+         "# Mouse: Left Mouse, Right Mouse, Middle Mouse, Mouse X1 and Mouse X2 (the two side buttons), Wheel Up, Wheel Down.\n"
+-        "# F1, F2, F5, F8, F9 and F11 belong to the program (quick menu, picture look, quick save, quick load, problem report,\n"
+-        "# full screen). On some laptops they need the Fn key: Fn + F1 opens the quick menu.\n"
++        "# F1, F2, F3, F5, F8, F9 and F11 belong to the program (quick menu, picture look, FPS counter, quick save, quick load,\n"
++        "# problem report, full screen). On some laptops they need the Fn key: Fn + F1 opens the quick menu.\n"
+         "# A line that cannot be read is ignored and written to the log (logs folder); the rest still works.\n"
+         "\n";
+     for (int a = 0; a < ActionCount; ++a) {
+@@ -781,6 +790,8 @@ std::string default_file_text() {
+         "\n# Widescreen: on shows a 16:9 picture (with the game's widescreen patch, when it has one), off the console's 4:3. The quick\n"
+         "# menu (F1) switches it while the game runs and writes it here. Without this line the game's own setting is used.\n"
+         "# widescreen = on\n"
++        "\n# The FPS counter, small in the top left corner: on or off. F3 and the quick menu (F1) switch it while the game runs and write it here.\n"
++        "# fps_counter = off\n"
+         "\n# The sound; the quick menu (F1, Sound) changes these while the game runs and writes them here. volume: 0 to 100 percent, 100 is\n"
+         "# the game's own loudness. mute_in_background: silent while another window is in front. sound_device: default, or a device's\n"
+         "# name as the menu wrote it. sound_when_slow: stretched (no gaps when the game runs slow) or as_it_comes (with gaps);\n"
+@@ -827,10 +838,10 @@ std::string card_text(const Config &c, bool new_renderer) {
+     line("D-pad (menus)", list(c, DpadUp) + ", " + list(c, DpadDown) + ", " + list(c, DpadLeft) + ", " + list(c, DpadRight));
+     line("L3, R3 (sticks pressed in)", list(c, L3) + ", " + list(c, R3));
+     line("Fast forward (while held)", list(c, FastForward) + (c.pad_inputs[FastForward].kind == PadBindKind::None ? "" : ", on the controller " + pad_bind_name(c.pad_inputs[FastForward])));
+-    t += "\nF1: the quick menu (save, load, picture look, resolution, full screen, sound, show or change keys, quit)";
++    t += "\nF1: the quick menu (save, load, picture look, resolution, full screen, FPS counter, sound, show or change keys, quit)";
+     if (!c.inputs[Menu].empty()) t += "; also " + list(c, Menu);
+     t += "\nOn a controller: hold Select, then press Start (or press the Guide button)\n";
+-    t += "F5 quick save   F8 quick load   F9 something is wrong   F11 full screen\n";
++    t += "F3 FPS counter   F5 quick save   F8 quick load   F9 something is wrong   F11 full screen\n";
+     if (new_renderer) t += "F2 picture look, now: " + std::string(new_look_name(new_look(c.look))) + " (soft, crisp, sharp)\n";
+     else t += "F2 picture look, now: " + std::string(look_name(c.look < 0 ? kDefaultLook : c.look)) + " (sharp + smooth edges, sharp, crisp, crisp + smooth edges, soft, soft + smooth edges)\n";
+     t += "On some laptops the F keys need the Fn key held down: Fn + F1 opens the quick menu. The buttons below work without Fn.\n";
+diff --git a/host/keymap.hpp b/host/keymap.hpp
+index 335e301..020a3f2 100644
+--- a/host/keymap.hpp
++++ b/host/keymap.hpp
+@@ -65,6 +65,7 @@ struct Config {
+     int widescreen = -1;       // the quick menu's widescreen switch: 1 on (16:9), 0 off (4:3), -1 when the file has no 'widescreen' line
+     int deinterlace = 0;       // 0 auto (an interlaced picture's two fields blended), 1 off (the field alone), 2 blend (three lines of each picture)
+     int bilinear = -1;         // the soft and crisp looks' filter: -1 auto (as the look says), 0 off (nearest), 1 smooth, 2 sharp
++    bool fps = false;          // the FPS counter (F3)
+     // the quick menu's Sound page (host/sound_out.hpp)
+     int volume = 100;               // percent; 100 is the game's own loudness
+     bool mute = false;
+@@ -104,6 +105,8 @@ std::string with_sharp_2d(const std::string &file_text, int sharp);
+ const char *sharp_2d_word(int sharp);  // "soft", "sharp", "sharpest"
+ // the same for the 'widescreen' line (on / off; the quick menu writes it the moment it switches)
+ std::string with_widescreen(const std::string &file_text, bool on);
++// the same for the 'fps_counter' line (on / off)
++std::string with_fps(const std::string &file_text, bool on);
+ // the same for the 'deinterlace' line (auto / off / blend)
+ const char *deinterlace_word(int mode);
+ std::string with_deinterlace(const std::string &file_text, int mode);
+@@ -161,7 +164,7 @@ std::string default_file_text();                // keys.ini with the defaults, n
+ int renderer_without_file(bool first_start, bool offered, int now);
+ std::string new_file_text(int renderer);        // keys.ini as it is written when it is missing: the defaults, and the renderer's line unless it is -1
+ std::string card_text(const Config &config, bool new_renderer = false);  // the lines of the key card; new_renderer: PCSX2's draws
+-// the program's own keys cannot be given to the game: F1, F2, F5, F8, F9, F11
++// the program's own keys cannot be given to the game: F1, F2, F3, F5, F8, F9, F11
+ bool is_reserved(int input);
+ 
+ }  // namespace keymap
+diff --git a/host/quickmenu.cpp b/host/quickmenu.cpp
+index e2bd7b5..c0d7b12 100644
+--- a/host/quickmenu.cpp
++++ b/host/quickmenu.cpp
+@@ -107,16 +107,16 @@ constexpr const char *kFont[95] = {
+     "..... ..... .#... #.#.# ...#. ..... ..... .....",  // ~
+ };
+ 
+-constexpr int kEntries = 18;
++constexpr int kEntries = 19;
+ constexpr Command kCommands[kEntries] = {Command::resume,      Command::save,     Command::load,       Command::look,       Command::renderer,
+                                          Command::scale,       Command::tex_pack, Command::sharp_2d, Command::deinterlace, Command::bilinear,   Command::overscan,
+-                                         Command::widescreen,  Command::fullscreen, Command::lobby,   Command::sound, Command::keys, Command::change_keys,
++                                         Command::widescreen,  Command::fullscreen, Command::fps, Command::lobby,   Command::sound, Command::keys, Command::change_keys,
+                                          Command::quit};
+ // the program's key for the same thing, shown dim at the right end of the entry
+-constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "", "", "", "", "", "", "", "", "F11", "", "", "", "", ""};
++constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "", "", "", "", "", "", "", "", "F11", "F3", "", "", "", "", ""};
+ constexpr int kTableRows = 10, kTableRowsMin = 6;  // lines of the binding table shown at once (fewer in a low window); the table scrolls
+ constexpr int kMainPageChars = 48, kKeysPageChars = 64;
+-constexpr int kRoomForRows = 19;  // the main page's letters are chosen as if it had this many rows, so they stay the same with 14 or 19
++constexpr int kRoomForRows = 19;  // the main page's letters are chosen as if it had this many rows, so they stay the same with 15 or 19
+ constexpr Command kSoundRows[] = {Command::volume, Command::mute, Command::mute_background, Command::sound_device, Command::sound_slow,
+                                   Command::microphone1, Command::microphone2};
+ constexpr int kSoundRowCount = 7;  // and "Back" below them
+@@ -241,6 +241,7 @@ std::string entry_text(int i, const Values &v, bool quit_armed, bool usable) {
+         if (v.widescreen_built) return "Widescreen: 16:9 (built into this game)";
+         return std::string("Widescreen:  < ") + (v.widescreen ? "16:9" : "4:3") + " >";
+     case Command::fullscreen: return std::string("Full screen: ") + (v.fullscreen ? "on" : "off");
++    case Command::fps: return std::string("FPS counter: ") + (v.fps ? "on" : "off");
+     case Command::sound: return v.mute ? "Sound: muted" : "Sound: volume " + std::to_string(v.volume) + "%";
+     case Command::keys: return "Show keys";
+     case Command::change_keys: return "Change keys";
+@@ -506,7 +507,7 @@ Command Menu::side(int delta) {
+     if (page_ == Page::lobby) return Command::none;
+     const Command c = kCommands[selected_];
+     return c == Command::look || c == Command::renderer || c == Command::scale || c == Command::sharp_2d || c == Command::deinterlace ||
+-                   c == Command::bilinear || c == Command::overscan || c == Command::widescreen || c == Command::fullscreen ||
++                   c == Command::bilinear || c == Command::overscan || c == Command::widescreen || c == Command::fullscreen || c == Command::fps ||
+                    (c == Command::tex_pack && tex_pack_usable_)
+                ? c
+                : Command::none;
+@@ -572,7 +573,7 @@ bool Menu::select_at(int x, int y) {
+ void Menu::draw_keys(int window_width, int window_height, const Values &values, Picture &out) {
+     static const std::string kTitleText = "Controls - the game waits";
+     static const std::string kHint = "Enter/click: bind  Left/Right: mode/col  Esc/Circle: back";
+-    static const std::string kFixed = "Not usable: F1 F2 F5 F8 F9 F11 (the program's)";
++    static const std::string kFixed = "Not usable: F1 F2 F3 F5 F8 F9 F11 (the program's)";
+     input_mode_ = std::clamp(values.input_mode, 0, 1);
+     key_rows_ = static_cast<int>(values.key_rows.size());
+     const int h_rows = header_rows();
+@@ -1163,4 +1164,13 @@ void Menu::draw_note(int window_width, int window_height, const std::string &tex
+         c.text((out.width - static_cast<int>(rows[i].size()) * 6 * s) / 2, (pad + static_cast<int>(i) * row) * s, s, rows[i], kTitle);
+ }
+ 
++void Menu::draw_fps(int window_height, const std::string &text, Picture &out) {
++    const int pad = 2, s = std::clamp(window_height / 480, 2, 6);  // 1x is hard to read
++    out.width = (2 * pad + static_cast<int>(text.size()) * 6 - 1) * s;  // the last letter needs no gap after it
++    out.height = (2 * pad + 7) * s;
++    out.x = out.y = 2 * s;
++    out.rgba.assign(static_cast<std::size_t>(out.width) * out.height, kPanel);
++    Canvas{out}.text(pad * s, pad * s, s, text, kText);
++}
++
+ }  // namespace quickmenu
+diff --git a/host/quickmenu.hpp b/host/quickmenu.hpp
+index d7ca7f0..ba9ebbe 100644
+--- a/host/quickmenu.hpp
++++ b/host/quickmenu.hpp
+@@ -14,7 +14,7 @@
+ namespace quickmenu {
+ 
+ enum class Command {
+-    none, resume, save, load, look, renderer, scale, tex_pack, sharp_2d, deinterlace, bilinear, overscan, widescreen, fullscreen, keys, quit,
++    none, resume, save, load, look, renderer, scale, tex_pack, sharp_2d, deinterlace, bilinear, overscan, widescreen, fullscreen, fps, keys, quit,
+     change_keys,        // the main menu's entry that opens the controls/keys page
+     input_mode,         // controls page: cycle InputMode (Keyboard + Mouse | Controller)
+     controller_device,  // controls page: cycle active Port 1 controller
+@@ -52,6 +52,7 @@ struct Values {
+     bool widescreen = false;    // 16:9 picture (and the game's widescreen patch words, when the run has them)
+     bool widescreen_built = false;  // the 16:9 picture is built into the game (its patch): the row cannot switch it
+     bool fullscreen = false;
++    bool fps = false;           // the FPS counter in the window's top left corner
+     // the controls/keys page: input mode, controller selector, 2-column binding rows, and status note
+     int input_mode = 0;            // 0 KeyboardMouse, 1 Controller
+     std::string input_mode_name;   // "Keyboard + Mouse", "Controller"
+@@ -154,6 +155,8 @@ public:
+     // A small panel with one line of text at the top of the window (for a few seconds after the menu is closed: "Saved", "Loaded"), or a few
+     // lines ('\n' between them), each in the middle
+     static void draw_note(int window_width, int window_height, const std::string &text, Picture &out);
++    // The FPS counter: one short line, small, in the window's top left corner
++    static void draw_fps(int window_height, const std::string &text, Picture &out);
+ 
+ private:
+     bool open_ = false;
+diff --git a/host/window.cpp b/host/window.cpp
+index 8522a99..d52f787 100644
+--- a/host/window.cpp
++++ b/host/window.cpp
+@@ -255,7 +255,11 @@ unsigned g_fast_shown = 0;   // pictures shown since the key went down, for the
+ std::uint64_t g_fast_from = 0;  // g_fast_frames then
+ std::string g_fast_text;     // ">> 3.2x" in the corner, empty while it is off
+ bool g_fast_seen = false;    // it was on at some time in this second (show_speed)
+-bool g_overlay_on = false;  // g_menu_picture is laid over the game's picture (the menu, or the note)
++// The FPS counter (F3, g_keys.fps): what show_speed measured, small in the window's top left corner. The menu, a question, a note and fast forward take its place.
++std::string g_fps_text;        // empty until the first second has passed
++bool g_fps_changed = false;    // another number, or switched on or off: show_notice paints it
++bool g_speed_restart = false;  // the menu was open: show_speed starts a new second, or the time the game waited would count as slow
++bool g_overlay_on = false;  // g_menu_picture is laid over the game's picture (the menu, the note, or the FPS counter)
+ std::uint64_t g_script_extra = 0;  // the pad script's clock goes on while the menu is open (the game's frames stand still)
+ 
+ void refresh_title() {
+@@ -780,6 +784,7 @@ bool load_keys() {
+     g_classic_look = g_look;
+     g_keys.look = g_look;
+     apply_video_options();
++    g_fps_changed = true;
+     remember_keys_time();
+     std::fprintf(stderr, "[keys] %s: %s%zu problem%s; mouse stick %s\n", g_keys_path.c_str(), have ? "read, " : "defaults, ", problems.size(),
+                  problems.size() == 1 ? "" : "s", g_keys.mouse_stick == 0 ? "off" : g_keys.mouse_stick == 1 ? "left" : "right");
+@@ -1246,10 +1251,12 @@ quickmenu::Values::Mic mic_row(int player) {
+     return row;
+ }
+ 
+-// Makes the panel (the menu, or the note after it) for the window's size and hands it to the one who draws (or takes it away).
++bool panel_is_free() { return !g_menu.is_open() && !g_question.is_open() && g_note_text.empty() && g_fast_text.empty(); }  // for the FPS counter
++
++// Makes the panel (the menu, the note after it, or the FPS counter) for the window's size and hands it to the one who draws (or takes it away).
+ void menu_paint(bool show_again = true) {
+     if (show_again) g_menu_redraw = true;
+-    g_overlay_on = g_menu.is_open() || g_question.is_open() || !g_note_text.empty() || !g_fast_text.empty();
++    g_overlay_on = !panel_is_free() || (g_keys.fps && !g_fps_text.empty());
+     if (!g_overlay_on) {
+         if (g_gpu_present) show_panel(nullptr);
+         return;
+@@ -1278,6 +1285,7 @@ void menu_paint(bool show_again = true) {
+         v.widescreen = ps2::widescreen_wanted();
+         v.widescreen_built = ps2::g_options.widescreen_built;
+         v.fullscreen = SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN;
++        v.fps = g_keys.fps;
+         if (g_menu.on_keys_page()) {
+             v.input_mode = static_cast<int>(g_keys.input_mode);
+             v.input_mode_name = keymap::input_mode_name(g_keys.input_mode);
+@@ -1313,9 +1321,11 @@ void menu_paint(bool show_again = true) {
+         g_menu.draw(w, h, v, g_menu_picture);
+     } else if (!g_note_text.empty()) {
+         quickmenu::Menu::draw_note(w, h, g_note_text, g_menu_picture);
+-    } else {  // fast forward: the same small panel, in the top right corner
++    } else if (!g_fast_text.empty()) {  // fast forward: the same small panel, in the top right corner
+         quickmenu::Menu::draw_note(w, h, g_fast_text, g_menu_picture);
+         g_menu_picture.x = std::max(0, w - g_menu_picture.width - g_menu_picture.y);
++    } else {
++        quickmenu::Menu::draw_fps(h, g_fps_text, g_menu_picture);
+     }
+     const quickmenu::Picture &p = g_menu_picture;
+     if (g_gpu_present) {
+@@ -1416,6 +1426,7 @@ void close_menu(const char *why) {
+     g_question_answer = nullptr;
+     g_menu.close();
+     g_slow_watch.reset();
++    g_speed_restart = true;
+     for (bool &blocked : g_block_input) blocked = true;
+     menu_paint();  // takes the panel away (shown at once, before the game's next picture)
+     SDL_ShowCursor(SDL_DISABLE);
+@@ -1432,6 +1443,15 @@ void set_notice(const std::string &text) {
+     refresh_title();
+ }
+ 
++// F3: the FPS counter on or off, kept in keys.ini
++void toggle_fps() {
++    g_keys.fps = !g_keys.fps;
++    g_fps_changed = true;
++    rewrite_keys_file([](const std::string &t) { return keymap::with_fps(t, g_keys.fps); }, "FPS counter's setting");
++    set_notice(std::string("FPS counter (F3): ") + (g_keys.fps ? "on" : "off"));
++    std::fprintf(stderr, "[video] FPS counter %s\n", g_keys.fps ? "on" : "off");
++}
++
+ // the lines of keys.ini for these buttons, written with the keys now in force (comments and every other line stay as they are)
+ void write_key_lines(const std::vector<int> &actions) {
+     if (actions.empty()) return;
+@@ -1847,6 +1867,7 @@ void menu_command(quickmenu::Command c, int step) {
+         break;
+     }
+     case Command::fullscreen: toggle_fullscreen(); break;
++    case Command::fps: toggle_fps(); break;
+     case Command::change_keys:
+         g_menu.set_input_mode(static_cast<int>(g_keys.input_mode));
+         refresh_controllers();
+@@ -2126,6 +2147,7 @@ bool menu_event(const SDL_Event &e) {
+             break;
+         // the program's keys keep working; those that need the game running close the menu first
+         case SDL_SCANCODE_F2: if (!e.key.repeat) menu_command(Command::look, 1); break;
++        case SDL_SCANCODE_F3: if (!e.key.repeat) menu_command(Command::fps, 1); break;
+         case SDL_SCANCODE_F5: if (!e.key.repeat) menu_command(Command::save, 1); break;
+         case SDL_SCANCODE_F8: if (!e.key.repeat) menu_command(Command::load, 1); break;
+         case SDL_SCANCODE_F9:
+@@ -2267,6 +2289,10 @@ void show_notice() {
+         g_note_until = SDL_GetTicks() + 10000;
+         menu_paint(false);
+     }
++    if (g_fps_changed) {
++        g_fps_changed = false;
++        if (panel_is_free()) menu_paint(false);  // (else it comes back when the menu or the note goes)
++    }
+ }
+ 
+ double audio_seconds();
+@@ -2378,12 +2404,13 @@ void poll() {
+         }
+         if (menu_event(e)) continue;
+         if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F11 && !e.key.repeat) toggle_fullscreen();
+-        // F1 the quick menu (menu_event), F5 quick save, F8 quick load, F9 "something is wrong here" (the game's own buttons: keys.ini,
++        // F1 the quick menu (menu_event), F3 the FPS counter, F5 quick save, F8 quick load, F9 "something is wrong here" (the game's own buttons: keys.ini,
+         // host/keymap.cpp); a help key of the player's own shows the key card at once
+         if (!ps2::g_options.netplay_enabled && e.type == SDL_KEYDOWN && !e.key.repeat) {
+             if (is_help_key(e.key.keysym.scancode))
+                 show_key_card((std::string("key ") + SDL_GetScancodeName(e.key.keysym.scancode) + " went down").c_str());
+             if (e.key.keysym.scancode == SDL_SCANCODE_F2) cycle_look();
++            if (e.key.keysym.scancode == SDL_SCANCODE_F3) toggle_fps();
+             if (e.key.keysym.scancode == SDL_SCANCODE_F5) ps2::quick_request(ps2::QuickKey::save);
+             else if (e.key.keysym.scancode == SDL_SCANCODE_F8) ps2::quick_request(ps2::QuickKey::load);
+             else if (e.key.keysym.scancode == SDL_SCANCODE_F9) ps2::quick_request(ps2::QuickKey::report);
+@@ -2395,7 +2422,7 @@ void poll() {
+             ps2::resize_window(static_cast<std::uint32_t>(w), static_cast<std::uint32_t>(h));
+         }
+         if (e.type == SDL_WINDOWEVENT && (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED || e.window.event == SDL_WINDOWEVENT_EXPOSED) && g_overlay_on)
+-            menu_paint();  // the panel for the new size
++            menu_paint(!panel_is_free());  // the panel for the new size (the FPS counter alone can wait for the game's next picture)
+         if (e.type == SDL_WINDOWEVENT && (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED || e.window.event == SDL_WINDOWEVENT_FOCUS_LOST)) {
+             if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
+                 g_focus_gained_ticks = SDL_GetTicks();
+@@ -2662,11 +2689,14 @@ void show_speed() {
+         if (other == g_other_renderer) keep_scale(cur_scale);  // else the painter cut it to its 4x for this run, or the other one has its own back
+     }
+     g_other_renderer = other;
+-    if (!start) {
++    if (!start || g_speed_restart) {
++        g_speed_restart = false;
+         start = now;
++        frames = 0;
+         cpu_start = process_cpu_seconds();
+         gpu_start = ps2::gpu_busy_ms();
+         card_start = ps2::card_wait::total_seconds();
++        return;
+     }
+     ++frames;
+     const double seconds = static_cast<double>(now - start) / static_cast<double>(SDL_GetPerformanceFrequency());
+@@ -2680,6 +2710,8 @@ void show_speed() {
+                   (cpu - cpu_start) / seconds * 100.0, (gpu - gpu_start) / (seconds * 10.0), resident_mb(), queued, stretched);
+     g_speed_title = title;
+     refresh_title();
++    g_fps_text = std::to_string(std::lround(static_cast<double>(frames) / seconds)) + " FPS";
++    if (g_keys.fps) g_fps_changed = true;
+     const double card = ps2::card_wait::total_seconds();
+     watch_slow(seconds, static_cast<double>(frames), card - card_start);
+     g_fast_seen = g_fast_key.active();

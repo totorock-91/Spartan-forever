@@ -1,0 +1,21 @@
+diff --git a/host/window.cpp b/host/window.cpp
+index d52f787..2b4d40a 100644
+--- a/host/window.cpp
++++ b/host/window.cpp
+@@ -3422,6 +3422,16 @@ int run_window(const std::function<int()> &emulate, const std::function<int()> &
+         done.store(true);
+         ps2::wake_render_thread();
+     });
++#ifdef __linux__
++    // When the X server goes away (the session or gamescope was closed), Xlib ends the program with exit(), which destroys the objects that the
++    // sound and drawing threads still use. Registered last, so it runs first: keep the memory card and the log, and end as below.
++    std::atexit([] {
++        ps2::flush_memory_card();
++        if (ps2::g_options.on_exit) ps2::g_options.on_exit();
++        std::fflush(nullptr);
++        std::_Exit(1);
++    });
++#endif
+     const std::function<void(const std::uint32_t *, std::uint32_t, std::uint32_t)> copy = show_pixels, none;
+     while (!done.load()) {
+         if (ps2::hitch::on()) {  // PS2_HITCH_LOG=<ms>: the window's own event handling

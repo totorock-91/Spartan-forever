@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Spartan-forever : Spartan: Total Warrior en programme PC (Bazzite et autres Linux 64 bits)
+set -u
+ici="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+# les messages en français sur un système en français, en anglais ailleurs, comme outils/langue.sh : ce fichier-ci marche seul
+langue="${LANGUE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}"
+dit() { if [[ $langue == fr* ]]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+montre() {  # le message s'affiche aussi à l'écran, sous KDE et sous GNOME : lancé depuis le menu ou Steam, le jeu n'a pas de terminal
+  echo "$1" >&2
+  if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then return; fi
+  if command -v kdialog > /dev/null; then kdialog --title "Spartan-forever" --error "$1"
+  elif command -v zenity > /dev/null; then zenity --error --no-markup --title "Spartan-forever" --text "$1"; fi
+}
+arret() { montre "$1"; exit 1; }
+if [ "${1:-}" = --version ]; then
+  echo "Spartan-forever $(cat "$ici/VERSION")"
+  if [ ! -f "$ici/version.txt" ]; then dit "Programmes installés : version inconnue" "Installed programs: version unknown"; exit 1; fi
+  sed 's/^/  /' "$ici/version.txt"
+  if (cd "$ici" && grep -F '  linux/ps2run' version.txt | sha256sum -c --status); then dit "Le programme Linux installé est bien celui-là." "The installed Linux program is that one."
+  else dit "Attention : linux/ps2run n'est pas celui que version.txt décrit." "Warning: linux/ps2run is not the one that version.txt describes."; exit 1; fi
+  exit 0
+fi
+[ -x "$ici/linux/ps2run" ] || arret "$(dit "Le jeu n'est pas encore construit : il manque $ici/linux/ps2run. Lancez setup.sh, dans le dossier du projet." \
+  "The game is not built yet: $ici/linux/ps2run is missing. Run setup.sh, in the project's folder.")"
+# Deux bibliothèques que tous les Linux n'ont pas. Sans SDL2, le programme ne démarre pas ; sans shaderc, il prend son ancien moteur d'affichage, sans les
+# corrections de l'image. ldconfig est souvent hors du PATH ; s'il manque aussi, le journal du jeu dira la même chose
+paquets="Debian, Ubuntu: sudo apt install libsdl2-2.0-0 libshaderc1 ; Fedora: sudo dnf install SDL2 libshaderc ; Arch: sudo pacman -S sdl2-compat shaderc"
+absent="$(LC_ALL=C ldd "$ici/linux/ps2run" 2> /dev/null | grep 'not found')"
+case "$absent" in
+  *GLIBC_*) arret "$(dit "Ce Linux est trop ancien pour le programme du jeu. Fait par outils/construire.sh, il demande au moins Ubuntu 24.04, Debian 13, Fedora 40 ou un système aussi récent (glibc 2.39)." \
+    "This Linux is too old for the game's program. As outils/construire.sh builds it, it needs at least Ubuntu 24.04, Debian 13, Fedora 40 or a system as recent (glibc 2.39).")" ;;
+  *SDL2*) arret "$(dit "Il manque la bibliothèque SDL2." "The library SDL2 is missing.") $paquets" ;;
+esac
+bibliotheques="$(PATH="$PATH:/usr/sbin:/sbin" ldconfig -p 2> /dev/null)"
+if [ -n "$bibliotheques" ] && [[ $bibliotheques != *libshaderc* ]]; then
+  montre "$(dit "Il manque la bibliothèque shaderc : le jeu va s'ouvrir avec une image moins bonne." "The library shaderc is missing: the game will open with a poorer picture.") $paquets"
+fi
+# L'image du jeu européen, même s'il y en a d'autres à côté : le nom de son programme est au début, dans le répertoire du disque.
+bon_disque() { head -c 1048576 "$1" 2> /dev/null | LC_ALL=C grep -aqF 'SLES_533.93;1'; }
+disque=""; autre=""; shopt -s nocaseglob  # .ISO aussi
+for f in "$ici"/*.iso "$ici"/../*.iso "$ici"/boutons-xbox/*.iso; do
+  [ -f "$f" ] || continue
+  if bon_disque "$f"; then disque="$f"; break; else autre="${f##*/}"; fi
+done
+shopt -u nocaseglob
+[ -n "$disque$autre" ] || arret "$(dit "Image du disque introuvable : placez votre fichier .iso dans $ici ou dans le dossier juste au-dessus." \
+  "Disc image not found: put your .iso file in $ici or in the folder above it.")"
+[ -n "$disque" ] || arret "$(dit "« $autre » n'est pas l'image du jeu européen (SLES-53393), la seule que ce programme connaisse. Placez la bonne dans $ici ou dans le dossier juste au-dessus." \
+  "'$autre' is not an image of the European game (SLES-53393), the only one this program knows. Put the right one in $ici or in the folder above it.")"
+# Réglages de départ, s'il n'y en a pas : sans eux, le programme prend son ancien moteur d'affichage, sans les corrections de l'image.
+if [ ! -e "$ici/partie/keys.ini" ]; then mkdir -p "$ici/partie"; cp "$ici/outils/keys-depart.ini" "$ici/partie/keys.ini"; fi
+# Icônes des boutons : celles de la Xbox, sauf si une manette PlayStation est branchée sans manette Xbox (045e : Microsoft, 054c : Sony).
+# Le .dds posé dans textures/ passe avant l'image d'origine (.png), qui reste en place. BOUTONS=xbox ou BOUTONS=playstation force le choix.
+if [ -z "${BOUTONS:-}" ]; then
+  BOUTONS=xbox
+  for m in /sys/class/input/js*/device; do
+    case "$(cat "$m/id/vendor" "$m/name" 2> /dev/null)" in
+      045e*[Bb]ox*) BOUTONS=xbox; break ;;
+      054c*) BOUTONS=playstation ;;
+    esac
+  done
+fi
+BOUTONS="${BOUTONS,,}"  # PlayStation, Xbox : les majuscules comptent aussi, comme sous Windows
+for f in "$ici"/boutons-xbox/*.dds; do
+  [ -f "$f" ] || continue
+  pose="$ici/textures/${f##*/}"
+  if [ "$BOUTONS" = playstation ]; then rm -f "$pose"; else cmp -s "$f" "$pose" || cp -f "$f" "$pose"; fi
+done
+# Avec les boutons Xbox, la copie du disque où les textes disent LB, LT, RB, RT, si outils/disque-xbox.py l'a faite.
+if [ "$BOUTONS" != playstation ]; then
+  for f in "$ici"/boutons-xbox/*.iso; do [ -f "$f" ] && disque="$f"; done
+fi
+export PS2_TEX_PACK="${PS2_TEX_PACK:-$ici/textures}" PS2_WINDOW_TITLE="Spartan-forever"
+# Sols et murs vus de loin : sans ce réglage, les joints des dalles deviennent des pointillés. PS2_GS_FIXES=mipmap=1 rend le réglage du jeu.
+export PS2_GS_FIXES="${PS2_GS_FIXES:-mipmap=0,trilinearFiltering=2,anisotropy=16}"
+export SDL_APP_ID="${SDL_APP_ID:-spartan-forever}"  # le nom du lanceur du menu : la fenêtre prend son icône
+exec "$ici/linux/ps2run" --disc "$disque" --window --game-dir "$ici/partie" --memcard "$ici/partie/spartan.ps2" --widescreen-patches "$ici/outils/16-9.txt" "$@"

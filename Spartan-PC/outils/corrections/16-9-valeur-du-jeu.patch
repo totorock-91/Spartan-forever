@@ -1,0 +1,21 @@
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+index 1f18743..825d93e 100644
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -382,8 +382,15 @@ void apply_patches(bool boot) {
+     // after the plain patches, so a widescreen word wins over a plain patch of the same word (an old patches.txt with the 16:9 line)
+     if (g_wide_original.size() == g_options.wide_patches.size())
+         for (std::size_t i = 0; i < g_options.wide_patches.size(); ++i) {
++            // A word in the game's zero-filled memory gets its value only after the boot (Spartan: Total Warrior, 0x0057C814: 0 at boot,
++            // then 0.75), so what was read at boot would flatten the picture. What the word holds and is not the 16:9 value is the game's own.
+             const Patch &p = g_options.wide_patches[i];
+-            write_patch_word(p.address, p.bytes, g_options.widescreen ? p.value : g_wide_original[i]);
++            const std::uint64_t now = read_patch_word(p.address, p.bytes);
++            if (now != p.value) g_wide_original[i] = now;
++            else if (g_wide_original[i] == 0)  // a state saved in 16:9 and loaded before that: 4:3 is 4/3 of its value
++                g_wide_original[i] = std::bit_cast<std::uint32_t>(std::bit_cast<float>(static_cast<std::uint32_t>(p.value)) * 4 / 3);
++            const std::uint64_t wanted = g_options.widescreen ? p.value : g_wide_original[i];
++            if (now != wanted) write_patch_word(p.address, p.bytes, wanted);
+         }
+ }
+ 

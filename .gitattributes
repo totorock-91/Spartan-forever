@@ -1,0 +1,3 @@
+# Les fins de ligne restent les mêmes sur tous les ordinateurs : CRLF pour cmd.exe, LF pour tout le reste
+* text=auto eol=lf
+*.cmd -text

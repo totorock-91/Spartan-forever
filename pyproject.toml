@@ -1,0 +1,15 @@
+# Réglages des contrôles seulement : ce projet ne s'installe pas avec pip, mais avec setup.sh ou setup.cmd.
+#   uvx pytest            les tests (Linux ; ceux de Spartan.cmd demandent Windows)
+#   uvx ruff check        les erreurs de Python
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -p no:cacheprovider"
+
+[tool.ruff]
+line-length = 180
+
+[tool.ruff.lint]
+# les erreurs seulement ; les outils ont leur style serré (plusieurs instructions par ligne), que ces contrôles laissent tranquille
+select = ["F", "E9", "PLE", "B", "W605"]
+ignore = ["B007", "B905"]  # variables de boucle sans emploi, zip() sans strict : du style, pas des erreurs

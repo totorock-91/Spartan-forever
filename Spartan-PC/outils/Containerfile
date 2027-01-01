@@ -1,0 +1,6 @@
+# Une base volontairement ancienne : un programme Linux demande au moins la bibliothèque C (glibc) du système où il est compilé. Fait sous Fedora 45, il ne
+# démarrait ni sur Ubuntu, ni sur Debian, ni sur le Steam Deck. Celle-ci (glibc 2.39, 2024) est aussi celle où le kit compile et teste ses propres versions.
+FROM docker.io/library/ubuntu:24.04
+RUN apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends clang-20 lld-20 llvm-20 libstdc++-14-dev cmake ninja-build \
+    git ca-certificates curl unzip xz-utils python3 gawk xxd libsdl2-dev libx11-dev libwayland-dev > /dev/null && rm -rf /var/lib/apt/lists/*
+ENV PATH=/usr/lib/llvm-20/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin

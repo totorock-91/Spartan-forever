@@ -1,0 +1,249 @@
+diff --git a/pcsx2-gs/pcsx2/GS/GSState.cpp b/pcsx2-gs/pcsx2/GS/GSState.cpp
+index 3537d3e..3ef203f 100644
+--- a/pcsx2-gs/pcsx2/GS/GSState.cpp
++++ b/pcsx2-gs/pcsx2/GS/GSState.cpp
+@@ -14,6 +14,8 @@
+ 
+ #include <algorithm>
+ #include <cfloat>
++#include <climits>
++#include <cmath>
+ #include <fstream>
+ #include <sstream>
+ #include <iomanip>
+@@ -2511,6 +2513,192 @@ u32 GSState::CalcMask(int exp, int max_exp)
+ 	return (1 << std::min(amount, 23)) - 1;
+ }
+ 
++// ps2-native-recomp, Spartan: Total Warrior: the flat pictures (text, menus, the display in the game) keep their shape in a 16:9 picture.
++//
++// The game lays them out for a 4:3 screen, on units as long across as down. For 16:9 the widescreen patch makes its scene wider, not
++// them: shown as they are they come out 14/9 too wide. So each is made narrower here, just before it is drawn, about a point that depends
++// on what it is: the display in the game goes to the side of the screen it is on, the rest (menus, messages, subtitles) stays in the
++// middle, and what crosses the whole screen is left as it is.
++//
++// The game gives all its flat pictures, and nothing else, a texture, the depth 0x10000 and Q = 1. All lengths below are in units of its
++// 512x448 screen: at 50 Hz it has 512 lines and the same pictures, made taller by as much.
++namespace
++{
++	struct FlatShape // one picture, or some that go together
++	{
++		float x0 = FLT_MAX, y0 = FLT_MAX, x1 = -FLT_MAX, y1 = -FLT_MAX;
++		float about = 0; // what it is made narrower about
++		u32 first = 0, end = 0; // its indices
++		int group = 0;
++		bool alone = false; // on no side, whatever it touches
++
++		void Add(const FlatShape& s)
++		{
++			x0 = std::min(x0, s.x0), y0 = std::min(y0, s.y0), x1 = std::max(x1, s.x1), y1 = std::max(y1, s.y1);
++		}
++		bool Touches(const FlatShape& s, float across, float down) const
++		{
++			return x0 <= s.x1 + across && s.x0 <= x1 + across && y0 <= s.y1 + down && s.y0 <= y1 + down;
++		}
++	};
++} // namespace
++
++void GSState::KeepFlatShapes(const GSVertexBuff& vertices, const GSIndexBuff& indices)
++{
++	m_flat_draw = false;
++	if (!PRIM->TME || PRIM->FST || GSUtil::GetPrimClass(PRIM->PRIM) != GS_TRIANGLE_CLASS)
++		return;
++	for (u32 i = 0; i < indices.tail; i++)
++	{
++		const GSVertex& v = vertices.buff[indices.buff[i]];
++		if (v.XYZ.Z != 0x10000 || v.RGBAQ.Q != 1.0f)
++			return;
++	}
++	m_flat_draw = true;
++
++	const GSDrawingContext& ctx = *m_context;
++	const int tw = 1 << ctx.TEX0.TW, th = 1 << ctx.TEX0.TH;
++	if (EmuConfig.CurrentAspectRatio != AspectRatioType::R16_9 || (tw == 32 && th == 32)) // 32x32: clouds, and what darkens the screen
++		return;
++
++	constexpr float NARROW = 9.0f / 14.0f, WIDTH = 512.0f, MIDDLE = WIDTH / 2;
++	const float ofx = ctx.XYOFFSET.OFX, ofy = ctx.XYOFFSET.OFY;
++	const float line = ctx.SCISSOR.SCAY1 >= 448 ? 16.0f * 512 / 448 : 16.0f;
++	const bool display = ctx.TEX0.PSM == PSMT8H; // the display in the game, but its text: medal, health, compass, enemies
++
++	// The pictures: triangles that follow each other and share a corner are one.
++	static std::vector<FlatShape> shapes, groups;
++	shapes.clear();
++	groups.clear();
++	for (u32 i = 0; i + 2 < indices.tail; i += 3)
++	{
++		const u16* t = &indices.buff[i];
++		bool joined = false;
++		for (int k = 0; i && k < 3; k++)
++			joined |= t[k - 3] == t[0] || t[k - 3] == t[1] || t[k - 3] == t[2];
++		if (!joined)
++		{
++			shapes.emplace_back();
++			shapes.back().first = i;
++		}
++		shapes.back().end = i + 3;
++		for (int k = 0; k < 3; k++)
++		{
++			const GIFRegXYZ& p = vertices.buff[t[k]].XYZ;
++			FlatShape corner;
++			corner.x0 = corner.x1 = (p.X - ofx) / 16.0f;
++			corner.y0 = corner.y1 = (p.Y - ofy) / line;
++			shapes.back().Add(corner);
++		}
++	}
++
++	const int frame = g_perfmon.GetFrame();
++	static int map_frame = INT_MIN / 2;
++	bool map = false, menu = false;
++	if (!display)
++	{
++		// What crosses the screen stays as it is, with what is drawn with it: the background of the menus, their lines and panels, these
++		// when they are only coming in at a side, and the view at the right of the map, which goes past the side of the screen.
++		// Two pictures as wide as the screen are not of these. They are square: the warrior of the menu after a mission, at the right,
++		// and the map before a mission. The map fills the screen, so it is made taller instead, about the place it shows.
++		bool crosses = false, enters = tw == 512;
++		for (const FlatShape& s : shapes)
++		{
++			const float width = s.x1 - s.x0;
++			const bool square = shapes.size() == 1 && std::abs(width - (s.y1 - s.y0)) < 2;
++			map |= square && width > WIDTH - 1 && s.x0 < 64;
++			crosses |= !square && (width > WIDTH - 1 || (width > 300 && s.x1 > WIDTH + 32));
++			enters &= width < 70 && (s.x0 <= 0 || s.x1 >= WIDTH - 1);
++		}
++		if (crosses || enters)
++			return;
++		if (map)
++			map_frame = frame;
++	}
++
++	// What goes together. In the display, what touches. In a text, the letters of a line, which come in the order they are read:
++	// 14 units are more than a space, and less than what is between two columns.
++	for (FlatShape& s : shapes)
++	{
++		s.group = static_cast<int>(groups.size());
++		if (display)
++		{
++			float u = FLT_MAX, v = FLT_MAX;
++			for (u32 i = s.first; i < s.end; i++)
++			{
++				const GIFRegST& st = vertices.buff[indices.buff[i]].ST;
++				u = std::min(u, st.S * tw), v = std::min(v, st.T * th);
++			}
++			// On the page of the display, but no part of it: the buttons and arrows of the messages and of the pause menu, the two arcs
++			// of the clock, and the arrow that goes round the screen to show where the enemies are. The first of the arrows is the
++			// cursor of a menu: what comes with it, the volumes and arrows of the options, is no part of the display either.
++			menu |= ctx.TEX0.TBP0 == 0x1000 && u < 36 && v > 111 && v < 126;
++			s.alone = ctx.TEX0.TBP0 == 0x1000 && ((u > 190 && v > 126) || (u < 70 && v > 111 && v < 126) || (u < 60 && v > 191));
++		}
++		else if (!groups.empty() && groups.back().Touches(s, 14, 2))
++		{
++			s.group--;
++			groups.back().Add(s);
++			continue;
++		}
++		groups.push_back(s);
++	}
++	for (std::size_t i = 0; display && i < shapes.size(); i++)
++		for (std::size_t j = 0; j < i; j++)
++			if (shapes[i].group != shapes[j].group && !shapes[i].alone && !shapes[j].alone && shapes[i].Touches(shapes[j], 1, 1))
++			{
++				const int from = std::max(shapes[i].group, shapes[j].group), to = std::min(shapes[i].group, shapes[j].group);
++				groups[to].Add(groups[from]);
++				for (FlatShape& s : shapes)
++					if (s.group == from)
++						s.group = to;
++			}
++
++	// Where each goes. The words of the display come after its pictures: the name under the health of an enemy, what is over and under the
++	// line of a row of blows. They go where these went, even if a frame ends between the two. The page of the display is the first thing
++	// drawn of it, and of the pause menu, which has nothing at the sides.
++	static std::vector<std::pair<int, FlatShape>> sides;
++	const bool first = display && ctx.TEX0.TBP0 == 0x1000;
++	sides.erase(std::remove_if(sides.begin(), sides.end(), [frame, first](const auto& s) { return std::abs(frame - s.first) > (first ? 0 : 3); }), sides.end());
++	for (std::size_t i = 0; i < groups.size(); i++)
++	{
++		FlatShape& g = groups[i];
++		const float x = (g.x0 + g.x1) / 2, y = (g.y0 + g.y1) / 2;
++		g.about = MIDDLE;
++		if (display)
++		{
++			if (menu || g.alone || std::abs(x - MIDDLE) < 8 || shapes[i].group != static_cast<int>(i))
++				continue;
++			g.about = x < MIDDLE ? 0 : WIDTH;
++			if (g.y1 < 300) // not the compass, which the subtitles cross
++				sides.emplace_back(frame, g);
++		}
++		else if (std::abs(frame - map_frame) <= 3 && std::abs(y - 241) < 2 && x > 60 && x < 180 && (ctx.ALPHA.B == 2 || shapes.size() == 1))
++			g.about = 112; // on the map, the star, its flashes and its ring stay on the place
++		else
++			for (const auto& [when, side] : sides)
++				if ((side.about == 0 ? g.x1 < MIDDLE : g.x0 > MIDDLE) && g.Touches(side, 40, 2)) // 40: the line is still coming in when its words are there
++					g.about = side.about;
++	}
++
++	static std::vector<u16> corners;
++	for (const FlatShape& s : shapes)
++	{
++		corners.assign(indices.buff + s.first, indices.buff + s.end);
++		std::sort(corners.begin(), corners.end());
++		corners.erase(std::unique(corners.begin(), corners.end()), corners.end());
++		const float x = ofx + groups[s.group].about * 16, y = ofy + 240 * line;
++		for (const u16 k : corners)
++		{
++			GIFRegXYZ& p = vertices.buff[k].XYZ;
++			if (map)
++				p.Y = static_cast<u16>(std::clamp(y + (p.Y - y) / NARROW, 0.0f, 65535.0f));
++			else
++				p.X = static_cast<u16>(std::lround(x + (p.X - x) * NARROW));
++		}
++	}
++}
++
+ void GSState::FlushPrim()
+ {
+ 	if (m_index->tail > 0)
+@@ -2588,6 +2776,7 @@ void GSState::FlushPrim()
+ #endif
+ 		// Update scissor, it may have been modified by a previous draw
+ 		m_env.CTXT[PRIM->CTXT].UpdateScissor();
++		KeepFlatShapes(vtx_buff, idx_buff); // ps2-native-recomp
+ 		m_vt.Update(vtx_buff.buff, idx_buff.buff, vtx_buff.tail, idx_buff.tail, GSUtil::GetPrimClass(PRIM->PRIM));
+ 
+ 		// Texel coordinate rounding
+diff --git a/pcsx2-gs/pcsx2/GS/GSState.h b/pcsx2-gs/pcsx2/GS/GSState.h
+index 5b31a59..92f2763 100644
+--- a/pcsx2-gs/pcsx2/GS/GSState.h
++++ b/pcsx2-gs/pcsx2/GS/GSState.h
+@@ -499,6 +499,8 @@ public:
+ 	void FlushDraw(GSFlushReason reason);
+ 	u32 CalcMask(int exp, int max_exp);
+ 	void FlushPrim();
++	void KeepFlatShapes(const GSVertexBuff& vertices, const GSIndexBuff& indices); // ps2-native-recomp: see there
++	bool m_flat_draw = false; // ps2-native-recomp: the draw under way is a flat picture (text, menus, the display in the game)
+ 	bool TestDrawChanged();
+ 	void FlushWrite();
+ 	virtual void Draw() = 0;
+diff --git a/pcsx2-gs/pcsx2/GS/Renderers/HW/GSRendererHW.cpp b/pcsx2-gs/pcsx2/GS/Renderers/HW/GSRendererHW.cpp
+index 94bba84..f58b844 100644
+--- a/pcsx2-gs/pcsx2/GS/Renderers/HW/GSRendererHW.cpp
++++ b/pcsx2-gs/pcsx2/GS/Renderers/HW/GSRendererHW.cpp
+@@ -8073,7 +8073,7 @@ __ri void GSRendererHW::EmulateTextureSampler(const GSTextureCache::Target* rt,
+ 	bool bilinear = m_vt.IsLinear();
+ 	int trilinear = 0;
+ 	bool trilinear_auto = false; // Generate mipmaps if needed (basic).
+-	switch (GSConfig.TriFilter)
++	switch (m_flat_draw ? TriFiltering::Off : GSConfig.TriFilter) // ps2-native-recomp: a flat picture stays sharp, only the scene is filtered further
+ 	{
+ 		case TriFiltering::Forced:
+ 		{
+@@ -8408,7 +8408,7 @@ __ri void GSRendererHW::EmulateTextureSampler(const GSTextureCache::Target* rt,
+ 		// Aniso filtering doesn't work with textureLod so use texture (automatic_lod) instead.
+ 		// Enable aniso only for triangles. Sprites are flat so aniso is likely useless (it would save perf for others primitives).
+ 		const bool anisotropic = m_vt.m_primclass == GS_TRIANGLE_CLASS && !trilinear_manual;
+-		m_conf.ps.sw_aniso = anisotropic ? GSConfig.MaxAnisotropy : 0;
++		m_conf.ps.sw_aniso = (anisotropic && !m_flat_draw) ? GSConfig.MaxAnisotropy : 0; // ps2-native-recomp: m_flat_draw
+ 		m_conf.sampler.triln = trilinear;
+ 		if (anisotropic && !trilinear_manual)
+ 			m_conf.ps.automatic_lod = 1;

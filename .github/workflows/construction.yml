@@ -1,0 +1,49 @@
+# La vraie construction, avec un jeu inventé : tout se télécharge, se corrige et se compile comme chez un joueur, puis le programme tourne. Le disque n'y va jamais.
+# Elle est longue : seulement quand les outils changent, à la demande, et une fois par mois, pour savoir si un téléchargement a disparu.
+name: Construction
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'setup.*'
+      - 'Spartan-PC/outils/**'
+      - '!Spartan-PC/outils/textures/**'
+      - 'tests/conftest.py'
+      - 'tests/test_construction_reelle.py'
+      - '.github/workflows/construction.yml'
+  pull_request:
+    paths:
+      - 'setup.*'
+      - 'Spartan-PC/outils/**'
+      - '!Spartan-PC/outils/textures/**'
+      - 'tests/conftest.py'
+      - 'tests/test_construction_reelle.py'
+      - '.github/workflows/construction.yml'
+  schedule:
+    - cron: '0 5 1 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  construction:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - name: Bibliothèques que demande le programme Linux, et de quoi dessiner sans carte graphique
+        if: runner.os == 'Linux'
+        run: sudo apt-get -qq update && sudo apt-get -qq install -y libsdl2-2.0-0 libshaderc1 mesa-vulkan-drivers
+      - name: Construction et essai du programme
+        env:
+          CONSTRUCTION: ${{ runner.temp }}/travail
+        run: uv run --no-project -p 3.13 --with pytest==9.2.0 pytest tests/test_construction_reelle.py

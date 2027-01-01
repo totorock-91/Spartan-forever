@@ -1,0 +1,21 @@
+name: I played it / J'y ai joué
+description: How far you got, on which computer. Good news helps as much as bad news. / Jusqu'où vous êtes allé, sur quel ordinateur. Les bonnes nouvelles aident autant que les mauvaises.
+body:
+  - type: textarea
+    id: partie
+    attributes:
+      label: How far did you get, and how did it go? / Jusqu'où êtes-vous allé, et comment ça s'est passé ?
+    validations:
+      required: true
+  - type: input
+    id: systeme
+    attributes:
+      label: System, processor and graphics card / Système, processeur et carte graphique
+      placeholder: Steam Deck, SteamOS 3.8
+    validations:
+      required: true
+  - type: input
+    id: reglages
+    attributes:
+      label: Resolution and pictures a second in the F1 menu / Résolution et images par seconde dans le menu F1
+      placeholder: 4x, 60

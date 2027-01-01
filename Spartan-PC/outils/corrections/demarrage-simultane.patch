@@ -1,0 +1,27 @@
+diff --git a/pcsx2-gs/pcsx2/GS/GS.cpp b/pcsx2-gs/pcsx2/GS/GS.cpp
+index f4dd95d..8e8552d 100644
+--- a/pcsx2-gs/pcsx2/GS/GS.cpp
++++ b/pcsx2-gs/pcsx2/GS/GS.cpp
+@@ -1011,12 +1011,18 @@ void* GSAllocateWrappedMemory(size_t size, size_t repeat)
+ 	pxAssert(s_shm_fd == -1);
+ 
+ 	const char* file_name = "/GS.mem";
+-	s_shm_fd = shm_open(file_name, O_RDWR | O_CREAT | O_EXCL, 0600);
+-	if (s_shm_fd != -1)
++#ifdef __linux__
++	// ps2-native-recomp: memory without a name. With the fixed name, a second program (or PCSX2) starting at the same moment, or one killed
++	// before the shm_unlink, made shm_open fail, and the program stopped here until the PC was restarted.
++	s_shm_fd = memfd_create("GS.mem", MFD_CLOEXEC);
++#endif
++	if (s_shm_fd == -1)
+ 	{
+-		shm_unlink(file_name); // file is deleted but descriptor is still open
++		s_shm_fd = shm_open(file_name, O_RDWR | O_CREAT | O_EXCL, 0600);
++		if (s_shm_fd != -1)
++			shm_unlink(file_name); // file is deleted but descriptor is still open
+ 	}
+-	else
++	if (s_shm_fd == -1)
+ 	{
+ 		fprintf(stderr, "Failed to open %s due to %s\n", file_name, strerror(errno));
+ 		return nullptr;

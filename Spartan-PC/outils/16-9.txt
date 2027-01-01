@@ -1,0 +1,2 @@
+1 0057C814 4 3F100000
+# Cette valeur vient du correctif 16:9 de paul_met pour PCSX2. Le programme ne lit rien après sa dernière ligne de chiffres : les remarques restent donc en bas.

@@ -1,0 +1,508 @@
+diff --git a/host/keymap.cpp b/host/keymap.cpp
+index b7f87a7..cced96a 100644
+--- a/host/keymap.cpp
++++ b/host/keymap.cpp
+@@ -193,6 +193,8 @@ std::string with_widescreen(const std::string &file_text, bool on) { return with
+ 
+ std::string with_fps(const std::string &file_text, bool on) { return with_line(file_text, "fpscounter", std::string("fps_counter = ") + (on ? "on" : "off")); }
+ 
++std::string with_double_rate(const std::string &file_text, bool on) { return with_line(file_text, "doublerate", std::string("double_rate = ") + (on ? "on" : "off")); }
++
+ const char *deinterlace_word(int mode) {
+     static const char *const kNames[] = {"auto", "off", "blend"};
+     return kNames[mode < 0 ? 0 : (mode > 2 ? 2 : mode)];
+@@ -560,6 +562,13 @@ void parse(const std::string &text, Config &config, std::vector<std::string> &pr
+             else bad("fps_counter is on or off, ignored");
+             continue;
+         }
++        if (name == "doublerate") {
++            const std::string v = squash(value);
++            if (v == "on" || v == "yes" || v == "1") config.double_rate = true;
++            else if (v == "off" || v == "no" || v == "0") config.double_rate = false;
++            else bad("double_rate is on or off, ignored");
++            continue;
++        }
+         if (name == "deinterlace") {
+             const std::string v = squash(value);
+             if (v == "auto" || v == "weave" || v == "0") config.deinterlace = 0;
+@@ -790,6 +799,9 @@ std::string default_file_text() {
+         "\n# Widescreen: on shows a 16:9 picture (with the game's widescreen patch, when it has one), off the console's 4:3. The quick\n"
+         "# menu (F1) switches it while the game runs and writes it here. Without this line the game's own setting is used.\n"
+         "# widescreen = on\n"
++        "\n# Double rate: on makes 120 pictures a second where the console makes 60 (100 where it makes 50), at the game's own speed. For a screen\n"
++        "# of 120 Hz or more and a fast PC; a PC that is too slow goes back to 60 by itself. The quick menu (F1) switches it and writes it here.\n"
++        "# double_rate = on\n"
+         "\n# The FPS counter, small in the top left corner: on or off. F3 and the quick menu (F1) switch it while the game runs and write it here.\n"
+         "# fps_counter = off\n"
+         "\n# The sound; the quick menu (F1, Sound) changes these while the game runs and writes them here. volume: 0 to 100 percent, 100 is\n"
+diff --git a/host/keymap.hpp b/host/keymap.hpp
+index 020a3f2..4f5ecb6 100644
+--- a/host/keymap.hpp
++++ b/host/keymap.hpp
+@@ -66,6 +66,7 @@ struct Config {
+     int deinterlace = 0;       // 0 auto (an interlaced picture's two fields blended), 1 off (the field alone), 2 blend (three lines of each picture)
+     int bilinear = -1;         // the soft and crisp looks' filter: -1 auto (as the look says), 0 off (nearest), 1 smooth, 2 sharp
+     bool fps = false;          // the FPS counter (F3)
++    bool double_rate = false;  // 120 pictures a second in place of 60 (ps2::set_double_rate)
+     // the quick menu's Sound page (host/sound_out.hpp)
+     int volume = 100;               // percent; 100 is the game's own loudness
+     bool mute = false;
+@@ -107,6 +108,8 @@ const char *sharp_2d_word(int sharp);  // "soft", "sharp", "sharpest"
+ std::string with_widescreen(const std::string &file_text, bool on);
+ // the same for the 'fps_counter' line (on / off)
+ std::string with_fps(const std::string &file_text, bool on);
++// the same for the 'double_rate' line (on / off)
++std::string with_double_rate(const std::string &file_text, bool on);
+ // the same for the 'deinterlace' line (auto / off / blend)
+ const char *deinterlace_word(int mode);
+ std::string with_deinterlace(const std::string &file_text, int mode);
+diff --git a/host/main.cpp b/host/main.cpp
+index 5fcb04f..9f11255 100644
+--- a/host/main.cpp
++++ b/host/main.cpp
+@@ -132,7 +132,7 @@ int usage() {
+                  "              [--disc image.iso] [--memcard card.ps2] [--pal | --ntsc] [--trace-syscalls] [--trace-io] [--trace-threads]\n"
+                  "              [--trace-iop] [--trace-iop-hle] [--frames-dir dir] [--frame-every n] [--frame-at n]...\n"
+                  "              [--press frame:button[+button][:frames]]... [--window] [--fullscreen]\n"
+-                 "              [--save-state frame:file] [--load-state file|newest] [--quick-dir dir] [--widescreen] [--widescreen-patches file] [--patches file]\n"
++                 "              [--save-state frame:file] [--load-state file|newest] [--quick-dir dir] [--widescreen] [--widescreen-patches file] [--double-rate] [--patches file]\n"
+                  "              [--record file] [--no-record] [--replay file [--replay-continue]] [--rtc seconds] [--game-dir dir]\n"
+ #ifdef PS2_NETPLAY
+                  "              [--netplay-host | --netplay-connect host] [--netplay-port n] [--netplay-delay auto|1..8 | --netplay-rollback 2..8]\n"
+@@ -946,6 +946,7 @@ int main(int argc, char **argv) {
+         else if (a == "--misses" && i + 1 < argc) ps2::g_options.misses_path = argv[++i];
+         else if (a == "--trace-syscalls") ps2::g_options.trace_syscalls = true;
+         else if (a == "--widescreen") ps2::g_options.widescreen = true;
++        else if (a == "--double-rate") ps2::g_options.double_rate = true;
+         else if (a == "--language" && i + 1 < argc) {
+             // the language the console is set to, which multi-language discs (Urban Reign PAL: en fr de es it) show their text in
+             ps2::g_options.language = language_number(argv[++i]);
+diff --git a/host/quickmenu.cpp b/host/quickmenu.cpp
+index c0d7b12..b35c5b2 100644
+--- a/host/quickmenu.cpp
++++ b/host/quickmenu.cpp
+@@ -107,16 +107,16 @@ constexpr const char *kFont[95] = {
+     "..... ..... .#... #.#.# ...#. ..... ..... .....",  // ~
+ };
+ 
+-constexpr int kEntries = 19;
++constexpr int kEntries = 20;
+ constexpr Command kCommands[kEntries] = {Command::resume,      Command::save,     Command::load,       Command::look,       Command::renderer,
+                                          Command::scale,       Command::tex_pack, Command::sharp_2d, Command::deinterlace, Command::bilinear,   Command::overscan,
+-                                         Command::widescreen,  Command::fullscreen, Command::fps, Command::lobby,   Command::sound, Command::keys, Command::change_keys,
++                                         Command::widescreen,  Command::double_rate, Command::fullscreen, Command::fps, Command::lobby,   Command::sound, Command::keys, Command::change_keys,
+                                          Command::quit};
+ // the program's key for the same thing, shown dim at the right end of the entry
+-constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "", "", "", "", "", "", "", "", "F11", "F3", "", "", "", "", ""};
++constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "", "", "", "", "", "", "", "", "", "F11", "F3", "", "", "", "", ""};
+ constexpr int kTableRows = 10, kTableRowsMin = 6;  // lines of the binding table shown at once (fewer in a low window); the table scrolls
+ constexpr int kMainPageChars = 48, kKeysPageChars = 64;
+-constexpr int kRoomForRows = 19;  // the main page's letters are chosen as if it had this many rows, so they stay the same with 15 or 19
++constexpr int kRoomForRows = 20;  // the main page's letters are chosen as if it had this many rows, so they stay the same with 16 or 20
+ constexpr Command kSoundRows[] = {Command::volume, Command::mute, Command::mute_background, Command::sound_device, Command::sound_slow,
+                                   Command::microphone1, Command::microphone2};
+ constexpr int kSoundRowCount = 7;  // and "Back" below them
+@@ -240,6 +240,8 @@ std::string entry_text(int i, const Values &v, bool quit_armed, bool usable) {
+     case Command::widescreen:
+         if (v.widescreen_built) return "Widescreen: 16:9 (built into this game)";
+         return std::string("Widescreen:  < ") + (v.widescreen ? "16:9" : "4:3") + " >";
++    case Command::double_rate:
++        return "Pictures a second:  < " + std::to_string(v.rate) + " >" + (v.screen_rate && v.screen_rate + 2 < v.rate ? "  (screen: " + std::to_string(v.screen_rate) + ")" : "");
+     case Command::fullscreen: return std::string("Full screen: ") + (v.fullscreen ? "on" : "off");
+     case Command::fps: return std::string("FPS counter: ") + (v.fps ? "on" : "off");
+     case Command::sound: return v.mute ? "Sound: muted" : "Sound: volume " + std::to_string(v.volume) + "%";
+@@ -507,7 +509,7 @@ Command Menu::side(int delta) {
+     if (page_ == Page::lobby) return Command::none;
+     const Command c = kCommands[selected_];
+     return c == Command::look || c == Command::renderer || c == Command::scale || c == Command::sharp_2d || c == Command::deinterlace ||
+-                   c == Command::bilinear || c == Command::overscan || c == Command::widescreen || c == Command::fullscreen || c == Command::fps ||
++                   c == Command::bilinear || c == Command::overscan || c == Command::widescreen || c == Command::double_rate || c == Command::fullscreen || c == Command::fps ||
+                    (c == Command::tex_pack && tex_pack_usable_)
+                ? c
+                : Command::none;
+diff --git a/host/quickmenu.hpp b/host/quickmenu.hpp
+index ba9ebbe..18aeca2 100644
+--- a/host/quickmenu.hpp
++++ b/host/quickmenu.hpp
+@@ -14,7 +14,7 @@
+ namespace quickmenu {
+ 
+ enum class Command {
+-    none, resume, save, load, look, renderer, scale, tex_pack, sharp_2d, deinterlace, bilinear, overscan, widescreen, fullscreen, fps, keys, quit,
++    none, resume, save, load, look, renderer, scale, tex_pack, sharp_2d, deinterlace, bilinear, overscan, widescreen, double_rate, fullscreen, fps, keys, quit,
+     change_keys,        // the main menu's entry that opens the controls/keys page
+     input_mode,         // controls page: cycle InputMode (Keyboard + Mouse | Controller)
+     controller_device,  // controls page: cycle active Port 1 controller
+@@ -51,6 +51,8 @@ struct Values {
+     int bilinear = -1;          // -1 auto (as the look says), 0 off (nearest), 1 smooth, 2 sharp (classic renderer only; hidden with PCSX2's)
+     bool widescreen = false;    // 16:9 picture (and the game's widescreen patch words, when the run has them)
+     bool widescreen_built = false;  // the 16:9 picture is built into the game (its patch): the row cannot switch it
++    int rate = 60;              // pictures a second at the game's full speed: 50, 60, 100 or 120
++    int screen_rate = 0;        // what the screen shows at most; 0: not known
+     bool fullscreen = false;
+     bool fps = false;           // the FPS counter in the window's top left corner
+     // the controls/keys page: input mode, controller selector, 2-column binding rows, and status note
+diff --git a/host/window.cpp b/host/window.cpp
+index 2b4d40a..d10337b 100644
+--- a/host/window.cpp
++++ b/host/window.cpp
+@@ -1251,6 +1251,12 @@ quickmenu::Values::Mic mic_row(int player) {
+     return row;
+ }
+ 
++int screen_hz() {  // of the screen the window is on; 0: not known
++    SDL_DisplayMode mode;
++    const int display = SDL_GetWindowDisplayIndex(g_window);
++    return display >= 0 && SDL_GetCurrentDisplayMode(display, &mode) == 0 ? mode.refresh_rate : 0;
++}
++
+ bool panel_is_free() { return !g_menu.is_open() && !g_question.is_open() && g_note_text.empty() && g_fast_text.empty(); }  // for the FPS counter
+ 
+ // Makes the panel (the menu, the note after it, or the FPS counter) for the window's size and hands it to the one who draws (or takes it away).
+@@ -1286,6 +1292,8 @@ void menu_paint(bool show_again = true) {
+         v.widescreen_built = ps2::g_options.widescreen_built;
+         v.fullscreen = SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN;
+         v.fps = g_keys.fps;
++        v.rate = (ps2::g_options.pal ? 50 : 60) * (ps2::double_rate_wanted() ? 2 : 1);
++        v.screen_rate = screen_hz();
+         if (g_menu.on_keys_page()) {
+             v.input_mode = static_cast<int>(g_keys.input_mode);
+             v.input_mode_name = keymap::input_mode_name(g_keys.input_mode);
+@@ -1866,6 +1874,12 @@ void menu_command(quickmenu::Command c, int step) {
+         rewrite_keys_file([on](const std::string &t) { return keymap::with_widescreen(t, on); }, "widescreen setting");
+         break;
+     }
++    case Command::double_rate: {  // from the game's next frame on (ps2::set_double_rate)
++        g_keys.double_rate = !ps2::double_rate_wanted();
++        ps2::set_double_rate(g_keys.double_rate);
++        rewrite_keys_file([](const std::string &t) { return keymap::with_double_rate(t, g_keys.double_rate); }, "double rate setting");
++        break;
++    }
+     case Command::fullscreen: toggle_fullscreen(); break;
+     case Command::fps: toggle_fps(); break;
+     case Command::change_keys:
+@@ -2313,12 +2327,10 @@ void update_fast_forward() {
+     const bool on = g_fast_key.update(down, focus && !g_menu.is_open() && !g_question.is_open() && !ps2::g_options.netplay_enabled && !no_limit());
+     if (!on && !was) return;
+     g_fast_seen = true;
+-    const double now = audio_seconds(), full_rate = ps2::g_options.pal ? 50.0 : 60000.0 / 1001.0;
++    const double now = audio_seconds(), full_rate = ps2::field_rate();
+     const std::uint64_t frames = g_fast_frames.load();
+     if (on && !was) {
+-        SDL_DisplayMode mode;
+-        const int display = SDL_GetWindowDisplayIndex(g_window);
+-        g_fast_pictures.begin(display >= 0 && SDL_GetCurrentDisplayMode(display, &mode) == 0 ? mode.refresh_rate : 0);
++        g_fast_pictures.begin(screen_hz());
+         g_fast_meter.begin(now, frames);
+         g_fast_shown = 0;
+         g_fast_from = frames;
+@@ -2565,7 +2577,7 @@ void pace() {
+         g_last = 0;  // the clock starts anew
+     }
+     if (fast) {
+-        const auto frame = static_cast<std::uint64_t>(static_cast<double>(SDL_GetPerformanceFrequency()) / (ps2::g_options.pal ? 50.0 : 60000.0 / 1001.0));
++        const auto frame = static_cast<std::uint64_t>(static_cast<double>(SDL_GetPerformanceFrequency()) / ps2::field_rate());
+         wait_until(g_fast_pace.due(SDL_GetPerformanceCounter(), frame, g_fast_speed.load(std::memory_order_relaxed)));
+         g_fast_frames.fetch_add(1);
+         if (g_audio) note_audio();
+@@ -2577,7 +2589,7 @@ void pace() {
+         const double started = audio_seconds();
+         const double frequency = static_cast<double>(SDL_GetPerformanceFrequency());
+         const double steer = std::clamp((g_pipe->queued_ms() - kSteerMs) / kSteerMs * 0.02, -0.01, 0.01);
+-        const auto period = static_cast<std::uint64_t>(frequency / (ps2::g_options.pal ? 50.0 : 60000.0 / 1001.0) * (1.0 + steer));
++        const auto period = static_cast<std::uint64_t>(frequency / ps2::field_rate() * (1.0 + steer));
+         const std::uint64_t now = SDL_GetPerformanceCounter();
+         // more than two frames behind (a load, a hold): start counting again from now rather than rushing to catch up
+         if (g_last && now < g_last + 2 * period) {
+@@ -2612,7 +2624,7 @@ void pace() {
+         return;
+     }
+     const std::uint64_t frequency = SDL_GetPerformanceFrequency();
+-    const std::uint64_t period = ps2::g_options.pal ? frequency / 50 : frequency * 1001 / 60000;  // NTSC fields are 59.94 a second (system.cpp, frame_cycles)
++    const auto period = static_cast<std::uint64_t>(static_cast<double>(frequency) / ps2::field_rate());
+     const std::uint64_t now = SDL_GetPerformanceCounter();
+     if (g_last && now - g_last < period) {
+         SDL_Delay(static_cast<Uint32>((period - (now - g_last)) * 1000 / frequency));
+@@ -2663,7 +2675,7 @@ void watch_slow(double seconds, double frames, double card_wait) {
+     slowhint::Sample s;
+     s.seconds = seconds;
+     s.frames = frames;
+-    s.full_rate = ps2::g_options.pal ? 50.0 : 60000.0 / 1001.0;
++    s.full_rate = ps2::field_rate();
+     s.card_wait = card_wait;
+     s.scale = g_scale_now;
+     s.classic = !g_other_renderer;
+@@ -2678,6 +2690,23 @@ void watch_slow(double seconds, double frames, double card_wait) {
+     g_slow_text = slowhint::text(s.scale, ps2::gs::offered_backend() != nullptr);
+ }
+ 
++// Once a second: a PC that is too slow for double rate would play the game in slow motion. After five such seconds in a row (a level that loads
++// takes one or two) the game goes on at the console's rate, until the next start or until the menu asks again.
++void watch_double_rate(double seconds) {
++    static int slow = 0;
++    static std::uint64_t before = 0;
++    const std::uint64_t now = ps2::frames_run();
++    const double frames_a_second = static_cast<double>(now - before) / seconds;
++    before = now;
++    slow = ps2::g_options.double_rate && !no_limit() && !g_fast_seen && frames_a_second < 0.9 * ps2::field_rate() ? slow + 1 : 0;
++    if (slow < 5) return;
++    slow = 0;
++    const int wanted = ps2::g_options.pal ? 100 : 120;
++    std::fprintf(stderr, "[rate] %.0f of %d pictures a second for 5 seconds: back to %d\n", frames_a_second, wanted, wanted / 2);
++    ps2::set_double_rate(false);
++    g_slow_text = "Too slow for " + std::to_string(wanted) + " pictures a second here: back to " + std::to_string(wanted / 2) + "\n(a lower resolution in the quick menu, F1, may help)";
++}
++
+ void show_speed() {
+     static std::uint64_t start = 0, frames = 0;
+     static double cpu_start = 0.0, gpu_start = 0.0, card_start = 0.0;
+@@ -2714,6 +2743,7 @@ void show_speed() {
+     if (g_keys.fps) g_fps_changed = true;
+     const double card = ps2::card_wait::total_seconds();
+     watch_slow(seconds, static_cast<double>(frames), card - card_start);
++    watch_double_rate(seconds);
+     g_fast_seen = g_fast_key.active();
+     card_start = card;
+     start = now;
+@@ -3066,6 +3096,8 @@ bool open_window(bool fullscreen) {
+         ps2::g_options.widescreen = g_keys.widescreen != 0;
+         std::fprintf(stderr, "[video] widescreen %s from %s\n", g_keys.widescreen ? "on" : "off", g_keys_path.c_str());
+     }
++    if (g_keys.double_rate) ps2::g_options.double_rate = true;  // the 'double_rate' line; --double-rate does the same
++    if (ps2::g_options.double_rate) std::fprintf(stderr, "[video] double rate: 120 pictures a second in place of 60, 100 in place of 50\n");
+     // The inner resolution: PS2_SCALE when it is set, else the 'scale' line of keys.ini (the quick menu writes it), else 1. It is read
+     // when the graphics start (run_window, after this), so setting it here is in time.
+     g_scale_locked = !ps2::os::env("PS2_SCALE").empty();
+diff --git a/runtime/include/ps2/system.hpp b/runtime/include/ps2/system.hpp
+index 78afbb2..1a98b7d 100644
+--- a/runtime/include/ps2/system.hpp
++++ b/runtime/include/ps2/system.hpp
+@@ -65,6 +65,7 @@ struct Options {
+     // game and its data words are in the patches file, so the runner has no 4:3 values for them and a 4:3 stretch would squeeze the
+     // picture). set_widescreen() and the keys.ini line then leave widescreen as it is.
+     bool widescreen_built = false;
++    bool double_rate = false;  // --double-rate: two fields, and two steps of the game, in the time of one (set_double_rate)
+     unsigned language = 0;  // --language: the console's language the game reads (1 English ... 7 Portuguese); 0 leaves PS2_LANGUAGE in charge
+     bool rate_forced = false;
+     std::uint64_t max_frames = 0;
+@@ -161,6 +162,7 @@ std::uint64_t now();
+ // with every new slice, and the clock now() gives once the slice has used `used` cycles.
+ std::int64_t slice_used();
+ std::uint64_t slice_number();
++std::uint64_t ee_cycles();  // the cycles the EE has run, waits not counted: exact where now() is rounded, with an EE faster than the console's
+ std::uint64_t now_at(std::int64_t used);
+ bool frame_capture_requested(std::uint64_t frame);
+ std::uint64_t rtc_seconds();  // the clock the game reads, in seconds since 1970 (UTC), see Options::rtc_epoch
+@@ -242,6 +244,12 @@ bool load_widescreen_patches(const std::string &path);
+ // widescreen_wanted() is the latest choice, which may not have reached the picture yet.
+ void set_widescreen(bool on);
+ bool widescreen_wanted();
++// Double rate: 120 fields a second where the console has 60 (100 where it has 50), for a screen that shows that many. The game takes one step per
++// field; its steps are made half as long (system.cpp, keep_step_length), so it keeps its speed. Like set_widescreen: from any thread, and it
++// counts from the game's next frame on.
++void set_double_rate(bool on);
++bool double_rate_wanted();
++double field_rate();  // fields a second: 50 or 59.94, or twice that
+ double gpu_busy_ms();
+ void browser_yield();
+ std::uint64_t frames_run();
+diff --git a/runtime/src/hw.cpp b/runtime/src/hw.cpp
+index 37c8392..33f934c 100644
+--- a/runtime/src/hw.cpp
++++ b/runtime/src/hw.cpp
+@@ -307,7 +307,8 @@ namespace {
+ // further turn would do exactly the same, so the clock is moved forward by whole turns instead of running them. The budget of
+ // the slice never goes past the next event, so the clock never passes one; the registers, the memory and the hardware are the
+ // same as after running the turns, which makes the result the same (cycle for cycle) as without the skip. The skip is a
+-// multiple of four turns, so a loop with two reads of INTC_STAT in a turn keeps its phase. PS2_NO_SPIN_SKIP=1 switches it off.
++// multiple of four turns, so a loop with two reads of INTC_STAT in a turn keeps its phase. The turns are counted in the EE's own cycles: in
++// those of the clock a turn of an odd number would not be the same twice with an EE at twice its speed. PS2_NO_SPIN_SKIP=1 switches it off.
+ struct RegSnapshot {
+     Reg128 r[32], hi, lo;
+     std::uint32_t sa, f[32], facc, fcr31;
+@@ -341,7 +342,7 @@ void spin_watch(std::uint32_t value) {
+     SpinWatch &w = g_spin;
+     static const bool off = std::getenv("PS2_NO_SPIN_SKIP") != nullptr;  // read on first use, so switches.txt can set it
+     if (off) return;
+-    const std::uint64_t t = now();
++    const std::uint64_t t = ee_cycles();
+     if (value != w.value || g_slow_seq != w.seq || t < w.at) {  // something else happened since the last read: start counting again
+         w.value = value;
+         w.seq = g_slow_seq;
+@@ -370,7 +371,7 @@ void spin_watch(std::uint32_t value) {
+     const std::int64_t skip = static_cast<std::int64_t>(static_cast<std::uint64_t>(left - 1) / step * step);
+     g_cpu.budget = static_cast<std::int32_t>(left - skip);
+     w.skipped += static_cast<std::uint64_t>(skip);
+-    w.at = now();
++    w.at = ee_cycles();
+     w.streak = 0;
+ }
+ 
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+index 825d93e..8c529e4 100644
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -50,6 +50,7 @@
+ #include <bit>
+ #include <cctype>
+ #include <chrono>
++#include <cmath>
+ #include <cstdio>
+ #include <cstring>
+ #include <deque>
+@@ -127,11 +128,13 @@ struct Event {
+ std::uint64_t g_base = 0;
+ std::int64_t g_given = 0;
+ std::uint64_t g_slices = 0;  // slices begun (slice_number)
++std::uint64_t g_ran = 0;     // the EE's own cycles in the slices before this one (ee_cycles)
+ // The EE's speed against the console's clock, in percent (PS2_EE_SPEED, 50 to 400; 100 = the console). The budget counts
+ // guest cycles; now() moves on by (cycles given - budget left) * 100 / speed, so at 200 the EE does twice the work per
+ // vblank (a game that drops frames because its frame takes longer than the console allows, e.g. a 60 fps patch, keeps up).
+ // Everything else (vblank, timers, DMA, IOP, sound) keeps the console's timing. 100 is the console exactly.
+ std::int64_t g_ee_speed = 100;
++std::int64_t g_ee_asked = 100;  // the same without double rate, which needs twice the work in the same time
+ std::vector<Event> g_events;
+ std::atomic<bool> g_halted{false};  // set by the window thread when it is closed, read by the emulation thread (and the vector unit loops)
+ std::string g_halt_reason;
+@@ -195,9 +198,11 @@ void refill(Cpu &c) {
+ // 4,920,115.2 cycles, and the fifth left over is carried, so every fifth field is a cycle longer and five fields are exactly
+ // 24,600,576 cycles. At 60 the pictures ran 0.1 % ahead of the sound the SPU2 makes at 48000 Hz of IOP time, and a film whose
+ // pictures a game counts in fields drifted against its own sound stream by about a millisecond a second.
++// With double rate a field is half as long; the pattern is the same.
+ std::uint64_t frame_cycles(std::uint64_t field) {
+-    if (g_options.pal) return kEeClock / 50u;
+-    constexpr std::uint64_t num = kEeClock * 1001u, den = 60000u;
++    const std::uint64_t fields = g_options.double_rate ? 2u : 1u;
++    if (g_options.pal) return kEeClock / (50u * fields);
++    const std::uint64_t num = kEeClock * 1001u, den = 60000u * fields;
+     const std::uint64_t phase = field % 5u;  // num * 5 / den is whole, so the pattern repeats every five fields
+     return (phase + 1u) * num / den - phase * num / den;
+ }
+@@ -364,7 +369,69 @@ std::uint64_t read_patch_word(std::uint32_t address, std::uint8_t bytes) {
+ std::atomic<int> g_wide_request{-1};             // -1 nothing asked, 0 off, 1 on
+ std::vector<std::uint64_t> g_wide_original;      // per line of wide_patches: the word at boot, before any patch
+ 
++// Double rate (set_double_rate).
++std::atomic<int> g_rate_request{-1};  // -1 nothing asked, 0 off, 1 on
++
++void use_double_rate() {
++    const std::int64_t speed = g_ee_asked * (g_options.double_rate ? 2 : 1);
++    if (speed == g_ee_speed) return;
++    g_base = now();  // what this slice has used was counted at the other speed
++    g_ran += static_cast<std::uint64_t>(slice_used());
++    g_given = g_cpu.budget;
++    g_ee_speed = speed;
++}
++
++// Spartan: Total Warrior (SLES-53393) takes one step per field and never skips. One function (0x002E3060) writes how long a step is when the TV
++// mode is chosen: the steps a second, as a float and as a byte, then 1, 15, 20 and 7 steps of time and the square of one. Nearly all else reads
++// those. Some things count in steps: the strike meters, which lose 8 of their 10,000 points in each, the way from one camera to the next, of
++// which each leaves the same share, and the trail behind a blade, which goes through its last ten places. Those are put right here. Where the
++// game's instructions do the counting (effects, the controller's vibration, men who slide on), pas-de-temps.pnach has both versions translated.
++void keep_step_length() {
++    const auto get = [](std::uint32_t address) { return std::bit_cast<float>(ld32(address)); };
++    const auto put = [](std::uint32_t address, float value) { st32(address, std::bit_cast<std::uint32_t>(value)); };
++    constexpr std::uint32_t kRate = 0x0057C170u, kStep = 0x0057CB88u;
++    const float rate = get(kRate);
++    const bool own = rate == 50.0f || rate == 60.0f;  // as the game wrote it
++    if (!own && rate != 100.0f && rate != 120.0f) return;
++    const bool twice = g_options.double_rate;
++    if (twice == own) {
++        const float more = twice ? 2.0f : 0.5f, less = 1.0f / more;
++        put(kRate, rate * more);
++        st8(kRate + 4u, static_cast<std::uint8_t>(rate * more));
++        for (const std::uint32_t at : {0u, 8u, 12u, 16u}) put(kStep + at, get(kStep + at) * less);
++        put(kStep + 4u, get(kStep + 4u) * less * less);
++    }
++    // Twelve bytes behind those numbers are free. The instructions of pas-de-temps.pnach look there: a step as the game wrote it, its square, then
++    // whether the rate is doubled, and whether this is the second step of a pair. The step is a hair shorter: a number of seconds divided by it
++    // would fall one step short otherwise.
++    constexpr std::uint32_t kOwn = 0x0057CB9Cu;
++    put(kOwn, std::nextafter(get(kStep) * (twice ? 2.0f : 1.0f), 0.0f));
++    put(kOwn + 4u, get(kStep + 4u) * (twice ? 4.0f : 1.0f));
++    st16(kOwn + 8u, twice ? 1u : 0u);
++    st16(kOwn + 10u, twice && (g_frames & 1u) ? 1u : 0u);
++    for (const std::uint32_t meter : {0x005BB4C0u, 0x005BB690u, 0x005BB850u, 0x005BBA10u, 0x005BBBD0u, 0x005BBD90u})  // the hero's, and five for his enemies
++        if (ld32(meter) == 10000u && ld32(meter + 4u) == 7000u && ld32(meter + 8u) == (twice ? 8u : 4u)) st32(meter + 8u, twice ? 4u : 8u);
++    constexpr std::uint32_t kCamera = 0x005EF220u, kShare = kCamera + 0x40u;
++    static std::uint32_t ours = 0;  // the share as it was written here
++    if (const float share = get(kShare); (ld8(kCamera) & 1u) && share > 0.0f && share < 1.0f && twice != (ld32(kShare) == ours)) {
++        put(kShare, twice ? std::sqrt(share) : share * share);
++        ours = twice ? ld32(kShare) : 0u;
++    }
++    constexpr std::uint32_t kTrails = 0x0060C100u, kFlags = 0x507u;  // five pointers, then five bytes: in use
++    if (twice && (g_frames & 1u))
++        for (std::uint32_t i = 0; i < 5; ++i)
++            if (const std::uint32_t trail = ld32(kTrails + 4u * i); ld8(kTrails + 20u + i) == 1u && trail && trail < kRamSize - kFlags)
++                st8(trail + kFlags, ld8(trail + kFlags) & ~4u);  // "runs already": without it a trail leaves out one place, as after a pause
++}
++
+ void apply_patches(bool boot) {
++    const int twice = snapshot::speculating() ? -1 : g_rate_request.exchange(-1);
++    if (twice >= 0 && (twice != 0) != g_options.double_rate) {
++        g_options.double_rate = twice != 0;
++        std::fprintf(stderr, "[rate] frame %llu: %.0f pictures a second\n", static_cast<unsigned long long>(g_frames), field_rate());
++    }
++    use_double_rate();
++    if (!g_other_program) keep_step_length();
+     const int wide = snapshot::speculating() ? -1 : g_wide_request.exchange(-1);
+     if (wide >= 0 && (wide != 0) != g_options.widescreen) {
+         g_options.widescreen = wide != 0;
+@@ -679,6 +746,7 @@ void idle(Cpu &c) {
+         target = std::max(start, g_iop_synced);
+     }
+     g_base = target;
++    g_ran += static_cast<std::uint64_t>(slice_used());
+     g_given = 0;
+     c.budget = 0;
+     run_due_events();
+@@ -711,6 +779,7 @@ void load_context(Cpu &c, const ThreadContext &t) {
+ std::uint64_t now() { return g_base + static_cast<std::uint64_t>((g_given - g_cpu.budget) * 100 / g_ee_speed); }
+ std::int64_t slice_used() { return g_given - g_cpu.budget; }
+ std::uint64_t slice_number() { return g_slices; }
++std::uint64_t ee_cycles() { return g_ran + static_cast<std::uint64_t>(slice_used()); }
+ std::uint64_t now_at(std::int64_t used) { return g_base + static_cast<std::uint64_t>(used * 100 / g_ee_speed); }
+ 
+ std::uint64_t rtc_seconds() {
+@@ -724,6 +793,7 @@ std::uint64_t hblank_cycles() { return g_options.pal ? kEeClock * 2u / (50u * 62
+ void set_budget(Cpu &c, std::int64_t cycles) {
+     ++g_slices;
+     g_base = now();
++    g_ran += static_cast<std::uint64_t>(slice_used());
+     g_given = cycles * g_ee_speed / 100;
+     if (cycles > 0 && g_given < 1) g_given = 1;  // below 100 % a slice of one cycle must still run something
+     c.budget = static_cast<std::int32_t>(g_given);
+@@ -1273,7 +1343,7 @@ static void setup_ee_speed() {
+         std::fprintf(stderr, "[ee] PS2_EE_SPEED=%s is not a percent from 50 to 400: ignored\n", setting.c_str());
+         return;
+     }
+-    g_ee_speed = v;
++    g_ee_asked = g_ee_speed = v;
+     std::fprintf(stderr, "[ee] speed %ld %% of the console's clock (PS2_EE_SPEED)\n", v);
+ }
+ 
+@@ -1854,7 +1924,7 @@ int run() {
+                      static_cast<unsigned long long>(skipped), 100.0 * static_cast<double>(skipped) / static_cast<double>(std::max<std::uint64_t>(1, now() - started_at)));
+     if (const std::uint64_t skipped = hw::spin_skipped_cycles())
+         std::fprintf(stderr, "[spin] %llu cycles of waiting loops skipped (%.1f %% of the time since this run started)\n", static_cast<unsigned long long>(skipped),
+-                     100.0 * static_cast<double>(skipped) / static_cast<double>(std::max<std::uint64_t>(now() - started_at, 1)));
++                     1e4 * static_cast<double>(skipped) / static_cast<double>(g_ee_speed) / static_cast<double>(std::max<std::uint64_t>(now() - started_at, 1)));
+     std::fprintf(stderr, "[ee] stopped after %llu frames, %llu cycles: %s\n",
+                  static_cast<unsigned long long>(g_frames), static_cast<unsigned long long>(now()), g_halt_reason.c_str());
+     return 0;
+@@ -2063,6 +2133,15 @@ bool widescreen_wanted() {
+     return asked >= 0 ? asked != 0 : g_options.widescreen;
+ }
+ 
++void set_double_rate(bool on) { g_rate_request.store(on ? 1 : 0); }
++
++bool double_rate_wanted() {
++    const int asked = g_rate_request.load();
++    return asked >= 0 ? asked != 0 : g_options.double_rate;
++}
++
++double field_rate() { return (g_options.pal ? 50.0 : 60000.0 / 1001.0) * (g_options.double_rate ? 2.0 : 1.0); }
++
+ bool parse_axis(const std::string &spec, AxisPress &press) {
+     static const char *const kNames[4] = {"rx", "ry", "lx", "ly"};
+     std::size_t at = 0;
