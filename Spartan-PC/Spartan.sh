@@ -38,7 +38,7 @@ fi
 # L'image du jeu européen, même s'il y en a d'autres à côté : le nom de son programme est au début, dans le répertoire du disque.
 bon_disque() { head -c 1048576 "$1" 2> /dev/null | LC_ALL=C grep -aqF 'SLES_533.93;1'; }
 disque=""; autre=""; shopt -s nocaseglob  # .ISO aussi
-for f in "$ici"/*.iso "$ici"/../*.iso "$ici"/boutons-xbox/*.iso; do
+for f in "$ici"/*.iso "$ici"/../*.iso; do
   [ -f "$f" ] || continue
   if bon_disque "$f"; then disque="$f"; break; else autre="${f##*/}"; fi
 done
@@ -49,29 +49,17 @@ shopt -u nocaseglob
   "'$autre' is not an image of the European game (SLES-53393), the only one this program knows. Put the right one in $ici or in the folder above it.")"
 # Réglages de départ, s'il n'y en a pas : sans eux, le programme prend son ancien moteur d'affichage, sans les corrections de l'image.
 if [ ! -e "$ici/partie/keys.ini" ]; then mkdir -p "$ici/partie"; cp "$ici/outils/keys-depart.ini" "$ici/partie/keys.ini"; fi
-# Icônes des boutons : celles de la Xbox, sauf si une manette PlayStation est branchée sans manette Xbox (045e : Microsoft, 054c : Sony).
-# Le .dds posé dans textures/ passe avant l'image d'origine (.png), qui reste en place. BOUTONS=xbox ou BOUTONS=playstation force le choix.
-if [ -z "${BOUTONS:-}" ]; then
-  BOUTONS=xbox
-  for m in /sys/class/input/js*/device; do
-    case "$(cat "$m/id/vendor" "$m/name" 2> /dev/null)" in
-      045e*[Bb]ox*) BOUTONS=xbox; break ;;
-      054c*) BOUTONS=playstation ;;
-    esac
-  done
-fi
-BOUTONS="${BOUTONS,,}"  # PlayStation, Xbox : les majuscules comptent aussi, comme sous Windows
-for f in "$ici"/boutons-xbox/*.dds; do
-  [ -f "$f" ] || continue
-  pose="$ici/textures/${f##*/}"
-  if [ "$BOUTONS" = playstation ]; then rm -f "$pose"; else cmp -s "$f" "$pose" || cp -f "$f" "$pose"; fi
-done
-# Avec les boutons Xbox, la copie du disque où les textes disent LB, LT, RB, RT, si outils/disque-xbox.py l'a faite.
-if [ "$BOUTONS" != playstation ]; then
-  for f in "$ici"/boutons-xbox/*.iso; do [ -f "$f" ] && disque="$f"; done
-fi
+# Les boutons de la manette qui joue : le programme la reconnaît, et prend dans boutons-xbox/ les images des lettres A, B, X et Y quand ce n'est pas une
+# manette PlayStation. BOUTONS=xbox ou BOUTONS=playstation force le choix.
+export PS2_TEX_BUTTONS="$ici/boutons-xbox" PS2_BUTTONS="${BOUTONS:-}"
 export PS2_TEX_PACK="${PS2_TEX_PACK:-$ici/textures}" PS2_WINDOW_TITLE="Spartan-forever"
 # Sols et murs vus de loin : sans ce réglage, les joints des dalles deviennent des pointillés. PS2_GS_FIXES=mipmap=1 rend le réglage du jeu.
 export PS2_GS_FIXES="${PS2_GS_FIXES:-mipmap=0,trilinearFiltering=2,anisotropy=16}"
 export SDL_APP_ID="${SDL_APP_ID:-spartan-forever}"  # le nom du lanceur du menu : la fenêtre prend son icône
-exec "$ici/linux/ps2run" --disc "$disque" --window --game-dir "$ici/partie" --memcard "$ici/partie/spartan.ps2" --widescreen-patches "$ici/outils/16-9.txt" "$@"
+"$ici/linux/ps2run" --disc "$disque" --window --game-dir "$ici/partie" --memcard "$ici/partie/spartan.ps2" --widescreen-patches "$ici/outils/16-9.txt" "$@" &
+jeu=$!; trap 'kill "$jeu" 2> /dev/null' INT TERM HUP  # Steam et Ctrl+C arrêtent ce script : le jeu doit s'arrêter avec lui, et garder ses sauvegardes
+wait "$jeu"; code=$?
+if [ "$code" -gt 128 ] && kill -0 "$jeu" 2> /dev/null; then wait "$jeu"; exit 0; fi  # arrêté par l'un des deux : le jeu finit d'écrire
+case "$code" in 0 | 129 | 130 | 137 | 143) exit 0 ;; 2) exit 2 ;; esac  # 2 : une option que le jeu ne connaît pas, il vient de le dire
+montre "$(dit "Le jeu s'est arrêté sur une erreur ($code). Le dernier fichier de $ici/partie/logs dit pourquoi." "The game stopped on an error ($code). The newest file in $ici/partie/logs says why.")"
+exit "$code"

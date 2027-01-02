@@ -81,3 +81,9 @@ def test_vrai_disque(vrai_disque, tmp_path, monkeypatch):
     vu.main()
     empreintes = [hashlib.md5(f.read_bytes()).hexdigest() for f in sorted(tmp_path.glob('vu?/*.bin'))]
     assert len(empreintes) == 46 and len(set(empreintes)) == 3
+
+
+def test_la_liste_des_fonctions_vient_du_vrai_disque(vrai_disque):
+    """entries.txt est ce que points-entree.py trouve dans le programme du jeu"""
+    r = subprocess.run([sys.executable, '-I', os.path.join(OUTILS, 'points-entree.py'), vrai_disque], check=True, capture_output=True, encoding='utf-8')
+    with open(os.path.join(OUTILS, 'entries.txt'), encoding='utf-8') as f: assert r.stdout == f.read()

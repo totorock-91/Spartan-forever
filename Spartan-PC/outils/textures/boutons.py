@@ -5,8 +5,8 @@
   (sans dossiers : textures-png et boutons-xbox du dossier du jeu)
 
 Le jeu n'affiche des boutons qu'avec deux images : ICONS dans les menus, UI_PAGE1 pendant la partie. Croix devient A, Rond B, Carré X et
-Triangle Y ; le reste de ces images n'est pas touché. La sortie est en .dds : le programme prend un .dds avant le .png du même nom, les
-images d'origine restent donc en place dans textures/. Le lanceur y pose ou en retire ces fichiers selon la manette branchée."""
+Triangle Y ; le reste de ces images n'est pas touché. Les images d'origine restent dans textures/ : le programme prend les unes ou les autres
+selon la manette qui joue."""
 import os, struct, sys
 import numpy as np
 from PIL import Image

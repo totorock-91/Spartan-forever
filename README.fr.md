@@ -32,7 +32,8 @@
 - **Jusqu'à 8 fois la résolution** (4 096 × 3 584), et toutes les lignes de l'image. Le jeu dessine 448 lignes, puis les réduit à 224 pour les télévisions de 2005. Ici, vous voyez ce qu'il a dessiné.
 - **Un vrai 16:9** : on voit plus large. Les menus et les textes gardent leurs proportions, et l'affichage de la partie va dans les coins.
 - **Des textures quatre fois plus grandes** : les 472 images du disque, agrandies sur votre ordinateur par un modèle de Real-ESRGAN.
-- **Les bons boutons** : Xbox ou PlayStation, d'après votre manette, dans les images et dans les textes du jeu.
+- **Les boutons PlayStation ou Xbox**, dans les images et dans les textes du jeu, selon la manette que vous tenez. Prenez-en une autre : ils changent en pleine partie.
+- **Une vraie caméra à la souris** : elle tourne d'autant que la souris bouge, de haut en bas aussi, sans la limite de vitesse du stick.
 - **Sauvegardes rapides, avance rapide, netteté réglable, compteur de FPS, touches modifiables**, et une carte mémoire que PCSX2 lit aussi.
 
 <p align="center"><img src="docs/images/lines.png" alt="Le même dessin trois fois : flou et en escalier, en escalier, puis lisse" width="100%"></p>
@@ -40,11 +41,11 @@
 
 ## La comparaison
 
-D'autres personnes portent aussi ce jeu sur ordinateur. Voici où en étaient les projets le 1er janvier 2027, d'après leurs propres pages :
+D'autres personnes portent aussi ce jeu sur ordinateur. Voici où en étaient les projets le 2 janvier 2027, d'après leurs propres pages :
 
 | | **Spartan-forever** | [Port Mac](https://github.com/ze-castro/spartan-total-warrior-recomp) | [SpartanRecomp-Win](https://github.com/Andr995/SpartanRecomp-Win-) | [phalanx](https://github.com/CaduGimenes/phalanx) | [Total Spartan 2](https://github.com/iiFoox/Total-Spartan-2-Remaster) |
 |---|---|---|---|---|---|
-| Version | 2.0.0 | 1.1.0 | 1.0.3 | 2.0.0 | 23 novembre 2026 |
+| Version | 2.1.0 | 1.1.0 | 1.0.3 | 2.0.0 | 23 novembre 2026 |
 | Disque | PlayStation 2, Europe | Xbox, Europe | Xbox, Europe | Xbox, Europe | PlayStation 2, États-Unis |
 | Marche sur | **Linux et Windows** | Mac | Windows | Linux, Windows en cours | Windows |
 | Missions essayées | **les 14** ¹ | 1 sur 14 | 1, et une deuxième se charge | pas encore joué | non précisé |
@@ -76,7 +77,7 @@ D'autres personnes portent aussi ce jeu sur ordinateur. Voici où en étaient le
 
 Double-cliquez sur **`setup.cmd`**. Il va chercher les outils de construction (343 Mo, dans un dossier que vous pourrez supprimer), construit le jeu en 5 à 10 minutes, puis propose les textures et un raccourci. Jouez ensuite avec `Spartan-PC\Spartan.exe`.
 
-Windows peut se méfier d'un fichier venu d'Internet : choisissez « Informations complémentaires », puis « Exécuter quand même ».
+Windows peut se méfier d'un fichier venu d'Internet : choisissez « Informations complémentaires », puis « Exécuter quand même ». Si le « Contrôle intelligent des applications » est activé (sur certains PC sous Windows 11), il peut bloquer le jeu : fabriqué sur votre ordinateur, Windows ne le connaît pas. L'installation vous prévient avant de commencer.
 
 ### Linux
 
@@ -94,29 +95,35 @@ Pour Steam, ajoutez `Spartan.exe` ou `Spartan.sh` comme jeu non-Steam ; l'option
 
 ## Commandes
 
-Une manette branchée fonctionne directement. Les touches sont celles d'un clavier AZERTY, et se changent dans le menu F1 :
+Une manette fonctionne dès qu'elle est branchée ou connectée en Bluetooth, et vibre si vous l'activez dans les options du jeu. Si vous en avez deux, celle sur laquelle vous appuyez joue. Les touches sont celles d'un clavier AZERTY, et se changent dans le menu F1 :
 
-| PlayStation 2 | Xbox | Clavier et souris |
-|---|---|---|
-| Stick gauche, stick droit | pareil | Z Q S D, I J K L |
-| Croix directionnelle | pareil | flèches |
-| Croix, Rond | A, B | Espace ou Entrée, E |
-| Carré, Triangle | X, Y | clic gauche, clic droit |
-| L1, R1 | LB, RB | Maj gauche, F |
-| L2, R2 | LT, RT | A, R |
-| L3, R3 | clic sur le stick gauche, droit | X, C |
-| Start, Select | Menu, Affichage | Échap, Tab |
+| | PlayStation | Xbox | Clavier et souris |
+|---|---|---|---|
+| Marcher, courir | stick gauche | stick gauche | Z Q S D |
+| Caméra | stick droit | stick droit | souris, ou I J K L |
+| Attaque précise, valider | Croix | A | clic gauche, ou Entrée |
+| Attaque circulaire | Rond | B | clic droit |
+| Sauter, retour | Triangle | Y | Espace |
+| Utiliser, achever un ennemi à terre | Carré | X | E |
+| Bouclier, en le tenant | L2 | LT | Maj gauche |
+| Arc, en le tenant | L1 | LB | A |
+| Puissance, en la tenant | R2 | RT | F |
+| Rage, en la tenant | R1 | RB | R |
+| Armes, menus | croix directionnelle | croix directionnelle | 1 2 3 4, ou flèches |
+| Pause | Options (Start) | Menu | Échap |
+
+Avec le bouclier, l'arc, la puissance ou la rage, les deux attaques changent, et un saut avec le bouclier devient une roulade. Le menu de pause donne la liste complète. Arc en main, le stick droit ou la souris passe à la cible suivante.
 
 <img src="docs/images/menu.png" alt="Le menu F1, avec la résolution, le 16:9 et les 120 images par seconde" width="340" align="right">
 
-- **F1**, ou Select puis Start, ouvre le menu. Les choix sont gardés.
+- **F1**, ou Select (Share, Affichage) puis Start, ouvre le menu. Les choix sont gardés.
 - **F2** change l'aspect de l'image : douce, pixels nets, ou accentuée.
 - **F3** affiche le compteur de FPS.
 - **F5** et **F8** sauvegardent et reprennent aussitôt, n'importe où.
 - **F11** passe en plein écran.
 - **T**, maintenue, va jusqu'à quatre fois plus vite.
 
-Au démarrage, choisissez la langue, puis « Mode 60Hz » si votre écran est à 60 Hz ou plus. Le 16:9 et les 120 images par seconde sont dans le menu F1.
+Au démarrage, choisissez la langue, puis « Mode 60Hz » si votre écran est à 60 Hz ou plus. Les 120 images par seconde sont dans le menu F1, comme le 4:3.
 
 À la première sauvegarde, le jeu propose de formater la carte mémoire neuve, puis demande confirmation. Répondez « Oui » à chaque fois : c'est « Non » qui est choisi au départ.
 
@@ -126,12 +133,13 @@ Si le jeu est trop lent, baissez la résolution dans le menu F1. À 120 images p
 
 ## Ce qui est vérifié
 
-Dernier contrôle le 1er janvier 2027, avec la version 2.0.0 :
+Dernier contrôle le 2 janvier 2027, avec la version 2.1.0 :
 
 | | |
 |---|---|
 | Missions et arènes | Les 14 missions et les 6 arènes démarrent. Un programme a joué au hasard deux minutes et demie dans chacune, puis recommencé à 120 images par seconde : pas de plantage ni de code manquant, et l'affichage est bon, même dans un combat de boss |
-| Joué à la main | La première mission seulement, plusieurs fois, sous Linux avec une manette Xbox, à pleine vitesse |
+| Joué à la main | La première mission seulement, plusieurs fois, sous Linux avec une manette Xbox, à pleine vitesse, avec des versions précédentes |
+| Manettes, souris | Les boutons ont été regardés dans le vrai jeu, en anglais et en français, et contrôlés dans la mémoire des 20 niveaux. Le changement de manette a été essayé avec une DualSense, une DualShock 4 et une manette Xbox imitées. Personne n'a encore tenu une vraie manette PlayStation. La caméra à la souris a été essayée dans une arène, en pause et à l'arc |
 | 120 images par seconde | Le héros court les mêmes 31 mètres dans le même temps qu'à 60, à 8 centimètres près. Les coups, les traînées des épées, le son, les vibrations, le sang, les orbes de soin, les jauges et les menus gardent aussi leur vitesse. Le jeu n'est pas plus dur : dans une arène, un héros immobile a reçu 267 coups à 120 et 262 à 60, en 32 essais chaque fois |
 | Sauvegarde | Le jeu formate une carte mémoire neuve, sauvegarde, et retrouve ses données après un redémarrage. Essayé par un programme, pas encore dans une vraie partie |
 | Linux | Joué sur Bazzite (Fedora 45) avec une carte graphique AMD. Une version précédente a aussi démarré et affiché ses menus sur des copies neuves d'Ubuntu 24.04 et 26.04, de Debian 13, d'Arch et de Fedora 44 |
@@ -150,14 +158,14 @@ flowchart LR
   A --> D["472 images<br>agrandies ×4"]
   B --> E["Compilateur"]
   C --> E
-  P["8 corrections<br>16:9, 120 images, image entière…"] --> E
+  P["11 corrections<br>16:9, 120 images, souris, boutons…"] --> E
   E --> F(["Le jeu"])
   D --> F
 ```
 
 1. [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp) traduit le programme du jeu en C++, à une version précise. `entries.txt` liste les fonctions qu'il ne trouve pas tout seul.
 2. `programmes-vu.py` lit sur votre disque les 46 petits programmes graphiques du jeu, pour qu'ils soient traduits aussi. Sans eux, le jeu est trop lent.
-3. Huit corrections, dans [`corrections`](Spartan-PC/outils/corrections), réparent ou ajoutent ce dont ce jeu a besoin. Le [mode d'emploi](Spartan-PC/LISEZMOI.md#les-corrections) dit ce que fait chacune.
+3. Onze corrections, dans [`corrections`](Spartan-PC/outils/corrections), réparent ou ajoutent ce dont ce jeu a besoin. Le [mode d'emploi](Spartan-PC/LISEZMOI.md#les-corrections) dit ce que fait chacune.
 4. Les outils de textures lisent les archives du disque, agrandissent chaque image et écrivent un pack aux noms de fichiers de PCSX2.
 
 **Comment marchent les 120 images par seconde** : le jeu avance d'un pas par image et n'en saute jamais, donc montrer plus d'images le ferait aller plus vite. Sept nombres dans sa mémoire disent combien dure un pas. La correction les divise par deux, double la cadence de l'écran de la console, et donne deux fois plus de temps au processeur émulé. Beaucoup de petites choses sont comptées en pas : les effets, les vibrations, les jauges, les menus, le délai des renforts. Pour elles, 112 instructions du jeu sont traduites [en deux versions](Spartan-PC/outils/pas-de-temps.pnach), et le programme choisit à chaque fois. À 60, le jeu suit les siennes.

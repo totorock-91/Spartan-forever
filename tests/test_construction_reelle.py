@@ -5,6 +5,7 @@ import re
 import shutil
 import struct
 import subprocess
+import zlib
 
 import pytest
 from conftest import JEU, OUTILS, RACINE, image_disque
@@ -17,6 +18,9 @@ CLAIR, FONCE = (220, 180, 90), (40, 60, 130)    # les deux couleurs du sol
 HORLOGE = [0x57C170, 0x57C174, *range(0x57CB88, 0x57CB9C, 4)]    # où Spartan garde sa cadence, puis la durée d'un pas et ce qu'il en tire
 DRAPEAU, TEMOIN = 0x57CBA4, 0x57CBB0    # où la correction dit que la cadence est doublée, et où le faux jeu écrit un nombre qui en dépend
 COMPTE = 0x24080000    # l'instruction « addiu t0, zero, … » qui donne ce nombre : 60, ou 120 quand la cadence est doublée
+TEXTES, ETIQUETTES = 0x5CB56C, 0x57C198    # où Spartan garde l'objet de ses textes, et ce qui le fait reconnaître
+PHRASE = b'L1 + R1, L2 ou R2 ; HELL2, L23'    # les deux derniers ne sont pas des boutons
+DAMIER = '89f42646e0309544-00001980'    # le nom que PCSX2 donne à la texture du sol
 
 
 def horloge(pas):
@@ -58,12 +62,17 @@ def programme_ps2():
             else: donnees += struct.pack('<2Q', len(partie) | (partie is dessin[-1]) << 15 | 1 << 60, 0xe) + b''.join(struct.pack('<2Q', *r) for r in partie)
         places.append((0x100400 + debut, (len(donnees) - debut) // 16))
 
+    phrase = 0x100400 + len(donnees)
+    donnees += PHRASE.ljust(32, b'\0') + struct.pack('<321I', *[phrase] * 321)    # la table des textes, comme celle de Spartan
+    textes = 0x100400 + len(donnees)
+    donnees += struct.pack('<10I', *[0] * 7, phrase + 32, 321, ETIQUETTES) + bytes(-(len(donnees) + 40) % 16)
+
     def mot(code, source, but, nombre): return code << 26 | source << 21 | but << 16 | nombre & 0xffff
     addiu, sltiu, andi, ori, lui, sw, ld, sd, beq, bne, zero = 9, 11, 12, 13, 15, 43, 55, 63, 4, 5, 0
     programme = [mot(addiu, zero, 4, 1), mot(addiu, zero, 5, 2), mot(addiu, zero, 6, 1), mot(addiu, zero, 3, 2), 12]    # SetGsCrt : entrelacé, 60 Hz, demi-images
     programme += [mot(lui, zero, 16, 0x1200), mot(lui, zero, 17, 0x10), mot(ori, 17, 17, 0x400), mot(lui, zero, 18, 0x1001), mot(ori, 16, 19, 0x1000)]
     programme += [m for i, registre in enumerate((0, 0x20, 0x70, 0x80)) for m in (mot(ld, 17, 8, 8 * i), mot(sd, 16, 8, registre))] + [mot(addiu, zero, 8, 1), mot(sw, 18, 8, -0x2000)]
-    for adresse, valeur in zip(HORLOGE, horloge(60)):    # 60 pas par seconde
+    for adresse, valeur in [*zip(HORLOGE, horloge(60)), (TEXTES, textes)]:    # 60 pas par seconde, et la place des textes
         programme += [mot(lui, zero, 10, adresse + 0x8000 >> 16), mot(lui, zero, 8, valeur >> 16), mot(ori, 8, 8, valeur), mot(sw, 10, 8, adresse)]
     boucle = len(programme)    # attendre la fin d'une image, les compter, choisir le dessin, l'envoyer
     programme += [mot(addiu, zero, 8, 8), mot(sd, 19, 8, 0), mot(ld, 19, 9, 0), mot(andi, 9, 9, 8), mot(beq, 9, zero, -3), 0, mot(addiu, 20, 20, 1)]
@@ -76,6 +85,11 @@ def programme_ps2():
     corps = struct.pack(f'<{len(programme)}I', *programme).ljust(0x400, b'\0') + donnees
     entete = b'\x7fELF\x01\x01\x01'.ljust(16, b'\0') + struct.pack('<HHIIIIIHHHHHH', 2, 8, 1, 0x100000, 52, 0, 0, 52, 32, 1, 40, 0, 0)
     return (entete + struct.pack('<8I', 1, 0x100, 0x100000, 0, len(corps), len(corps), 7, 16)).ljust(0x100, b'\0') + corps
+
+
+def memoire_lue(dit):
+    """ce que PS2_PEEK a affiché à la fin : adresse -> mot"""
+    return {int(adresse, 16) + 4 * i: int(v, 16) for adresse, mots in re.findall(r'^\[peek\] ([0-9A-F]+):((?: [0-9A-F]{8})+)', dit, re.M) for i, v in enumerate(mots.split())}
 
 
 @pytest.fixture(scope='module')
@@ -172,6 +186,42 @@ def test_sol_en_perspective(construit, tmp_path, echelle):
     assert all(.25 < sum(proche(p, c) for p in pres) / len(pres) < .6 for c in (CLAIR, FONCE))
 
 
+def image_unie(chemin, couleur):
+    """un PNG de 64 × 64 points, tous de cette couleur ; 128 veut dire opaque sur PS2"""
+    def bloc(nom, dedans): return struct.pack('>I', len(dedans)) + nom + dedans + struct.pack('>I', zlib.crc32(nom + dedans))
+    points = zlib.compress((b'\0' + bytes([*couleur, 128]) * 64) * 64)
+    chemin.parent.mkdir(exist_ok=True)
+    chemin.write_bytes(b'\x89PNG\r\n\x1a\n' + bloc(b'IHDR', struct.pack('>2I5B', 64, 64, 8, 6, 0, 0, 0)) + bloc(b'IDAT', points) + bloc(b'IEND', b''))
+
+
+@pytest.mark.parametrize('boutons, couleur, phrase', [('playstation', (200, 40, 40), PHRASE), ('xbox', (40, 40, 200), b'LB + RB, LT ou RT ; HELL2, L23')])
+def test_boutons_de_la_manette(construit, tmp_path, boutons, couleur, phrase):
+    """les images et les mots changent ensemble : celles du pack, ou celles de PS2_TEX_BUTTONS qui portent le même nom"""
+    _, resultat, disque = construit
+    programme = os.path.join(resultat, 'windows', 'ps2run.exe') if WINDOWS else os.path.join(resultat, 'linux', 'ps2run')
+    image_unie(tmp_path / 'pack' / f'{DAMIER}.png', (200, 40, 40))
+    image_unie(tmp_path / 'boutons' / f'{DAMIER}.png', (40, 40, 200))
+    place = 0x100400 + programme_ps2().index(PHRASE) - 0x500    # le programme est chargé en 0x100000, à partir de l'octet 0x100 de son fichier
+    r = subprocess.run([programme, '--disc', disque, '--game-dir', str(tmp_path), '--no-record', '--frames', '75', '--frames-dir', str(tmp_path), '--frame-every', '1000000', '--frame-at', '72'],
+                       cwd=tmp_path, capture_output=True, encoding='utf-8', errors='replace', timeout=300,
+                       env={**os.environ, 'PS2_GS': 'pcsx2', 'PS2_GS_API': 'd3d11' if WINDOWS else 'vulkan', 'SDL_AUDIODRIVER': 'dummy', 'PS2_PEEK': f'{place:X},20',
+                            'PS2_TEX_PACK': str(tmp_path / 'pack'), 'PS2_TEX_BUTTONS': str(tmp_path / 'boutons'), 'PS2_BUTTONS': boutons})
+    dit = r.stdout + r.stderr
+    assert r.returncode == 0 and 'texture pack: 1 replacements' in dit, dit
+    with open(tmp_path / 'frame_00072.ppm', 'rb') as f:
+        _, taille, _, points = f.read().split(b'\n', 3)
+    bas = points[-int(taille.split()[0]) * 3 * 40:]
+    assert all(abs(a - b) <= 6 for i in range(0, len(bas), 3) for a, b in zip(bas[i:i + 3], couleur)), bas[:12]
+    memoire = memoire_lue(dit)
+    assert b''.join(struct.pack('<I', memoire[place + i]) for i in range(0, 32, 4)).rstrip(b'\0') == phrase
+
+
+def test_la_bonne_puce_graphique_sous_windows(construit):
+    """les pilotes de NVIDIA et d'AMD donnent la puce rapide d'un portable aux programmes qui exportent ces deux noms"""
+    with open(os.path.join(construit[1], 'windows', 'ps2run.exe'), 'rb') as f: programme = f.read()
+    assert all(nom in programme for nom in (b'NvOptimusEnablement\0', b'AmdPowerXpressRequestHighPerformance\0'))
+
+
 @pytest.mark.parametrize('pas', [60, 120])
 def test_120_images(construit, tmp_path, pas):
     """deux fois plus d'images dans le même temps, et des pas deux fois plus courts : le jeu garde sa vitesse"""
@@ -182,7 +232,7 @@ def test_120_images(construit, tmp_path, pas):
     dit = r.stdout + r.stderr
     cycles = int(re.search(r'stopped after 40 frames, (\d+) cycles', dit)[1])
     assert abs(cycles / 40 * pas - 294912000) < 3000000, dit    # une seconde de PlayStation 2, à 1 % près
-    memoire = {int(adresse, 16) + 4 * i: int(v, 16) for adresse, mots in re.findall(r'^\[peek\] ([0-9A-F]+):((?: [0-9A-F]{8})+)', dit, re.M) for i, v in enumerate(mots.split())}
+    memoire = memoire_lue(dit)
     lus = [memoire[a] for a in HORLOGE]
     assert all(abs(lu - attendu) <= 4 for lu, attendu in zip(lus, horloge(pas))), [hex(v) for v in lus]    # le dernier chiffre des petits nombres peut changer
     assert memoire[TEMOIN] == pas and memoire[DRAPEAU] & 0xffff == (pas == 120)    # chaque cadence a pris sa version de l'instruction

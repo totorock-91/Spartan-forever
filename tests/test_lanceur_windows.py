@@ -44,9 +44,6 @@ def jeu(tmp_path, programme):
     shutil.copy(os.path.join(JEU, 'outils', 'keys-depart.ini'), ici / 'outils')
     shutil.copy(programme, ici / 'windows')
     (ici.parent / 'Spartan.iso').write_bytes(DISQUE_EUROPEEN)
-    (ici / 'boutons-xbox' / 'Spartan (touches Xbox).iso').write_bytes(DISQUE_EUROPEEN)
-    (ici / 'boutons-xbox' / 'a.dds').write_text('bouton xbox')
-    (ici / 'textures' / 'a.png').write_text('bouton playstation')
 
     class Jeu:
         dossier = ici
@@ -73,29 +70,21 @@ def jeu(tmp_path, programme):
     return Jeu
 
 
-def test_boutons_xbox_et_installation_neuve(jeu):
-    r = jeu.lance('--fullscreen', BOUTONS='xbox')
+def test_installation_neuve(jeu):
+    r = jeu.lance('--fullscreen')
     assert r.returncode == 0, r.stdout + r.stderr
-    assert r.mots[r.mots.index('--disc') + 1].endswith('(touches Xbox).iso')
+    assert os.path.samefile(r.mots[r.mots.index('--disc') + 1], jeu.dossier.parent / 'Spartan.iso')
     assert r.mots[r.mots.index('--memcard') + 1] == str(jeu.dossier / 'partie' / 'spartan.ps2')
     assert r.mots[-1] == '--fullscreen'
     assert 'PS2_GS_FIXES=mipmap=0,trilinearFiltering=2,anisotropy=16' in r.lignes and 'PS2_GS_API=d3d11' in r.lignes
-    assert f'PS2_TEX_PACK={jeu.dossier}\\textures' in r.lignes
-    assert (jeu.dossier / 'textures' / 'a.dds').read_text() == 'bouton xbox'
-    assert 'renderer = pcsx2' in (jeu.dossier / 'partie' / 'keys.ini').read_text().splitlines()
+    assert f'PS2_TEX_PACK={jeu.dossier}\\textures' in r.lignes and f'PS2_TEX_BUTTONS={jeu.dossier}\\boutons-xbox' in r.lignes
+    assert {'renderer = pcsx2', 'widescreen = on', 'mouse_stick = camera'} <= set((jeu.dossier / 'partie' / 'keys.ini').read_text().splitlines())
 
 
-def test_boutons_playstation_apres_xbox(jeu):
-    jeu.lance(BOUTONS='xbox')
-    r = jeu.lance(BOUTONS='PlayStation')
-    assert os.path.samefile(r.mots[r.mots.index('--disc') + 1], jeu.dossier.parent / 'Spartan.iso')
-    assert [f.name for f in (jeu.dossier / 'textures').iterdir()] == ['a.png']
-
-
-def test_sans_choix_de_boutons(jeu):
-    """la recherche de manette passe par pnputil : sans manette, les boutons Xbox"""
-    r = jeu.lance()
-    assert r.returncode == 0 and r.mots[r.mots.index('--disc') + 1].endswith('(touches Xbox).iso')
+def test_boutons_choisis_par_le_joueur(jeu):
+    """le programme reconnaît la manette ; BOUTONS passe avant elle"""
+    assert 'PS2_BUTTONS=PlayStation' in jeu.lance(BOUTONS='PlayStation').lignes
+    assert not [x for x in jeu.lance().lignes if x.startswith('PS2_BUTTONS')]
 
 
 def test_reglages_du_joueur_jamais_remplaces(jeu):
@@ -122,7 +111,6 @@ def test_dans_la_langue_du_systeme(jeu):
 
 def test_disque_introuvable(jeu):
     (jeu.dossier.parent / 'Spartan.iso').unlink()
-    (jeu.dossier / 'boutons-xbox' / 'Spartan (touches Xbox).iso').unlink()
     r = jeu.lance()
     assert r.returncode == 1 and 'Image du disque introuvable' in r.stdout
 
@@ -130,23 +118,21 @@ def test_disque_introuvable(jeu):
 def test_autres_disques_a_cote(jeu):
     """le premier fichier .iso venu n'est pas forcément le jeu"""
     (jeu.dossier / 'Autre (jeu) & cie.iso').write_bytes(AUTRE_DISQUE)
-    r = jeu.lance(BOUTONS='playstation')
+    r = jeu.lance()
     assert os.path.samefile(r.mots[r.mots.index('--disc') + 1], jeu.dossier.parent / 'Spartan.iso')
 
 
 def test_la_taille_suffit(jeu):
     """le vrai disque se reconnaît sans lancer PowerShell, et passe avant une image d'une autre taille"""
-    (jeu.dossier / 'boutons-xbox' / 'Spartan (touches Xbox).iso').unlink()
     with open(jeu.dossier.parent / 'Vrai.iso', 'wb') as f:
         f.truncate(2199420928)
-    r = jeu.lance(BOUTONS='playstation', PATH=os.path.join(os.environ['WINDIR'], 'System32'))    # PowerShell n'est pas dans ce dossier
+    r = jeu.lance(PATH=os.path.join(os.environ['WINDIR'], 'System32'))    # PowerShell n'est pas dans ce dossier
     (jeu.dossier.parent / 'Vrai.iso').unlink()
     assert r.mots[r.mots.index('--disc') + 1].endswith('Vrai.iso')
 
 
 def test_seulement_un_autre_disque(jeu):
     (jeu.dossier.parent / 'Spartan.iso').write_bytes(AUTRE_DISQUE)
-    (jeu.dossier / 'boutons-xbox' / 'Spartan (touches Xbox).iso').unlink()
     r = jeu.lance()
     assert r.returncode == 1 and "Spartan.iso\" n'est pas l'image du jeu europeen, SLES-53393" in r.stdout and not r.mots
 
@@ -183,7 +169,7 @@ def test_exe_lance_le_jeu_et_attend_sa_fin(jeu, double_clic):
     assert double_clic('--fullscreen', '--lent') == [0, []]
     assert (jeu.dossier / 'windows' / 'fini.txt').exists()    # Steam ne voit le jeu ouvert que tant que Spartan.exe l'est
     mots = jeu.mots()
-    assert mots[mots.index('--disc') + 1] == str(jeu.dossier / 'boutons-xbox' / 'Spartan (touches Xbox).iso') and mots[-2:] == ['--fullscreen', '--lent']
+    assert os.path.samefile(mots[mots.index('--disc') + 1], jeu.dossier.parent / 'Spartan.iso') and mots[-2:] == ['--fullscreen', '--lent']
 
 
 def test_exe_montre_les_messages_de_spartan_cmd(jeu, double_clic):

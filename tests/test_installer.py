@@ -20,8 +20,7 @@ def jeu(tmp_path):
     (ici / 'outils').mkdir(parents=True)
     shutil.copy(os.path.join(JEU, 'VERSION'), ici)
     shutil.copy(os.path.join(JEU, 'Spartan.sh'), ici)
-    (ici / 'outils' / 'textures').mkdir()
-    for f in ('noter-version.sh', 'installer.sh', 'langue.sh', 'disque-xbox.py', 'textures/langue.py'):
+    for f in ('noter-version.sh', 'installer.sh', 'langue.sh'):
         shutil.copy(os.path.join(JEU, 'outils', f), ici / 'outils' / f)
     (ici / 'partie').mkdir()
     (ici / 'partie' / 'spartan.ps2').write_text('ma partie')
@@ -111,17 +110,42 @@ def test_jeu_ouvert(jeu, travail):
     assert r.returncode == 1 and 'Le jeu est ouvert' in r.stderr
 
 
-def test_boutons_apres_la_copie_du_disque(jeu, travail):
-    """les programmes d'abord, les textures plus tard : le dossier des boutons existe déjà, avec la seule copie du disque"""
+def test_boutons_apres_les_programmes(jeu, travail):
+    """les programmes d'abord, les textures plus tard : le dossier des boutons existe déjà, vide"""
     t = travail('un')
     (jeu / 'boutons-xbox').mkdir()
-    (jeu / 'boutons-xbox' / 'jeu.iso').write_text('xbox')
     (t / 'boutons-xbox').mkdir()    # vide : un calcul arrêté avant la fin
     assert lance(jeu / 'outils' / 'installer.sh', t).returncode == 0
     (t / 'boutons-xbox' / 'a.dds').write_text('bouton')
     r = lance(jeu / 'outils' / 'installer.sh', t)
     assert r.returncode == 0 and 'boutons-xbox : copié' in r.stdout, r.stderr
-    assert (jeu / 'boutons-xbox' / 'a.dds').read_text() == 'bouton' and (jeu / 'boutons-xbox' / 'jeu.iso').read_text() == 'xbox'
+    assert (jeu / 'boutons-xbox' / 'a.dds').read_text() == 'bouton'
+
+
+def test_restes_de_la_2_0_0(jeu, travail):
+    """son lanceur posait les boutons Xbox dans textures/, et gardait une copie du disque : sans ménage, la manette PlayStation aurait des boutons Xbox"""
+    for d in ('textures', 'boutons-xbox'):
+        (jeu / d).mkdir()
+    for f in ('boutons-xbox/a.dds', 'textures/a.dds', 'boutons-xbox/b.dds'):
+        (jeu / f).write_text('bouton')
+    (jeu / 'textures' / 'b.dds').write_text('retouché')
+    for f in ('Jeu (touches Xbox).iso', 'Seul (touches Xbox).iso'):
+        (jeu / 'boutons-xbox' / f).write_text('copie')
+    (jeu.parent / 'Jeu.iso').write_text('disque')
+    r = lance(jeu / 'outils' / 'installer.sh', travail('neuf'))
+    assert r.returncode == 0 and r.stdout.count('elle ne sert plus') == 1, r.stderr
+    assert sorted(f.name for f in (jeu / 'textures').iterdir()) == ['b.dds']
+    assert sorted(f.name for f in (jeu / 'boutons-xbox').iterdir()) == ['Seul (touches Xbox).iso', 'a.dds', 'b.dds']    # sans son original, une copie reste
+
+
+def test_noms_qui_partagent_une_image(jeu, travail):
+    """la moitié du pack : copiés un par un, ils prendraient deux fois plus de place"""
+    t = travail('neuf')
+    (t / 'textures').mkdir()
+    (t / 'textures' / 'a.dds').write_text('image')
+    os.link(t / 'textures' / 'a.dds', t / 'textures' / 'b.dds')
+    assert lance(jeu / 'outils' / 'installer.sh', t).returncode == 0
+    assert os.path.samefile(jeu / 'textures' / 'a.dds', jeu / 'textures' / 'b.dds')
 
 
 def test_textures_du_joueur_gardees(jeu, travail):

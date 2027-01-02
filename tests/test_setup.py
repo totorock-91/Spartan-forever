@@ -165,11 +165,18 @@ def repond(projet, reponses, *mots):
 
 
 @linux
-def test_les_questions(projet):
-    """non aux textures, oui pour effacer le dossier de travail, que setup.sh a créé"""
+@pytest.mark.parametrize('efface', [True, False])
+def test_les_questions(projet, tmp_path, monkeypatch, efface):
+    """non aux textures, puis les outils de construction : le dossier de travail, que setup.sh a créé, et l'image du conteneur, 1,8 Go que rien d'autre ne nomme"""
     (projet.dossier / 'Spartan.iso').write_bytes(DISQUE_EUROPEEN)
-    code, dit = repond(projet, ['n', 'o'])
-    assert code == 0 and noms(projet) == ['construire', 'installer', 'lanceur-kde'] and not projet.travail.exists(), dit
+    with open(projet.jeu / 'outils' / 'construire.sh', 'a') as f: f.write('image=localhost/essai:1\n')
+    (tmp_path / 'bin').mkdir()
+    (tmp_path / 'bin' / 'podman').write_text(f'#!/bin/sh\necho "$*" >> "{tmp_path}/podman.txt"\n[ "$1" = image ] && echo 1830000000\nexit 0\n')
+    (tmp_path / 'bin' / 'podman').chmod(0o755)
+    monkeypatch.setenv('PATH', f'{tmp_path / "bin"}:{os.environ["PATH"]}')
+    code, dit = repond(projet, ['n', 'o' if efface else ''])
+    assert code == 0 and noms(projet) == ['construire', 'installer', 'lanceur-kde'] and 'environ 2 Go' in dit, dit
+    assert projet.travail.exists() != efface and ('rmi localhost/essai:1' in (tmp_path / 'podman.txt').read_text()) == efface
 
 
 @linux

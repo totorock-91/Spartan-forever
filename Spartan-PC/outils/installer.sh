@@ -37,16 +37,17 @@ fi
 for f in "${programmes[@]}" version.txt; do  # chaque fichier est remplacé d'un seul coup : une copie interrompue ne laisse pas un programme à moitié écrit
   mkdir -p "$(dirname "$jeu/$f")"; cp "$neuf/$f" "$jeu/$f.nouveau"; mv -f "$jeu/$f.nouveau" "$jeu/$f"
 done
-pose() { if [ -d "$t/$1" ] && [ ! -e "$jeu/$2" ]; then cp -R "$t/$1" "$jeu/$2"; dit "$2 : copié" "$2: copied"; fi; }
+pose() { if [ -d "$t/$1" ] && [ ! -e "$jeu/$2" ]; then cp -a "$t/$1" "$jeu/$2"; dit "$2 : copié" "$2: copied"; fi; }  # -a : les noms qui partagent une image restent un seul fichier
 pose textures textures; pose png textures-png
-# pour les boutons, seules les images comptent : leur dossier peut n'avoir encore que la copie du disque
 if compgen -G "$t/boutons-xbox/*.dds" > /dev/null && ! compgen -G "$jeu/boutons-xbox/*.dds" > /dev/null; then
   mkdir -p "$jeu/boutons-xbox"; cp "$t"/boutons-xbox/*.dds "$jeu/boutons-xbox/"; dit "boutons-xbox : copié" "boutons-xbox: copied"
 fi
 [ -d "$jeu/textures" ] || dit "Pas encore de textures ×4 : outils/textures.sh les fait, puis relancez installer.sh." \
   "No ×4 textures yet: outils/textures.sh makes them, then run installer.sh again."
-if ! compgen -G "$jeu/boutons-xbox/*.iso" > /dev/null; then
-  python3 -I "$ici/disque-xbox.py" || dit "Pas de copie du disque aux touches Xbox pour l'instant : le jeu écrira L1, L2, R1, R2." \
-    "No copy of the disc with the Xbox button names for now: the game will write L1, L2, R1, R2."
-fi
+# jusqu'à la version 2.0.0, le lanceur posait les boutons Xbox dans textures/, et leurs noms demandaient une copie du disque. Le programme fait les deux lui-même
+for f in "$jeu"/boutons-xbox/*.dds; do if cmp -s "$f" "$jeu/textures/${f##*/}"; then rm -f "$jeu/textures/${f##*/}"; fi; done
+for f in "$jeu"/boutons-xbox/*' (touches Xbox).iso'; do
+  original="${f##*/}"; original="${original%' (touches Xbox).iso'}.iso"
+  if [ -f "$f" ] && { [ -f "$jeu/$original" ] || [ -f "$jeu/../$original" ]; }; then rm -f "$f"; dit "Copie du disque aux touches Xbox : effacée, elle ne sert plus" "Copy of the disc with the Xbox button names: deleted, it has no use any more"; fi
+done
 "$jeu/Spartan.sh" --version

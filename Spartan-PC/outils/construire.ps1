@@ -29,13 +29,13 @@ Result, in <work folder>\resultat: windows\ps2run.exe, Spartan.exe and version.t
 if (-not (Test-Path -LiteralPath $Iso -PathType Leaf)) { Stop-Avec "Image du disque introuvable : $Iso" "Disc image not found: $Iso" }
 $Iso = (Resolve-Path -LiteralPath $Iso).ProviderPath
 # le disque d'abord : chez un joueur qui a une autre édition, inutile de tout télécharger avant de le dire. Le nom du programme du jeu est au début de l'image
-$f = [IO.File]::OpenRead($Iso); $debut = New-Object byte[] 1MB; [void]$f.Read($debut, 0, 1MB); $taille = $f.Length; $f.Close(); $nom = Split-Path -Leaf $Iso
+$f = [IO.File]::OpenRead($Iso); $debut = New-Object byte[] 1MB; [void]$f.Read($debut, 0, 1MB); $f.Close(); $nom = Split-Path -Leaf $Iso
 if (-not [Text.Encoding]::ASCII.GetString($debut).Contains('SLES_533.93;1')) {
   Stop-Avec "$nom n'est pas l'image du jeu européen (SLES-53393), la seule que ces outils connaissent." "$nom is not an image of the European game (SLES-53393), the only one these tools know."
 }
-if ($taille -ne 2199420928) {
-  Write-Host (Dit "Attention : $nom n'a pas la taille attendue, 2 199 420 928 octets. La copie du disque est peut-être incomplète." `
-    "Warning: $nom does not have the expected size, 2,199,420,928 bytes. The copy of the disc may be incomplete.") -ForegroundColor Yellow
+if ((Get-FileHash -LiteralPath $Iso -Algorithm MD5).Hash -ne '491931ef831f87bb22cceef3aca14871') {  # abîmée, elle donnerait un jeu qui s'arrête on ne sait pourquoi
+  Write-Host (Dit "Attention : $nom n'est pas la copie connue de ce disque (MD5 491931ef831f87bb22cceef3aca14871). Elle est peut-être abîmée, incomplète ou modifiée." `
+    "Warning: $nom is not the known copy of this disc (MD5 491931ef831f87bb22cceef3aca14871). It may be damaged, incomplete or changed.") -ForegroundColor Yellow
 }
 $Travail = $Travail.TrimEnd('"', '\') -replace '^[A-Za-z]:$', '$0\'  # "C:\spartan\" arrive ici avec son guillemet ; C:\ reste la racine du disque
 $Travail = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Travail)).FullName.TrimEnd('\')
@@ -132,6 +132,10 @@ $env:PS2_JOBS = $coeurs; $env:PS2_AVX2 = '1'; $env:CMAKE_TOOLCHAIN_FILE = "$Trav
 $p = Start-Process -FilePath "$outils\mingit\usr\bin\bash.exe" -ArgumentList '-c "exec bash scripts/port.sh spartan \"$DISQUE\" --native-only --no-explore --pnach games/spartan/pas-de-temps.pnach 2>&1"' `
   -WorkingDirectory $kit -NoNewWindow -Wait -PassThru -RedirectStandardOutput $journal
 if ($p.ExitCode) { Get-Content -LiteralPath $journal -Encoding UTF8 -Tail 20; Stop-Avec "La construction a échoué. Tout est dans $journal" "The build failed. All of it is in $journal" }
+# quand le moteur d'affichage de PCSX2 ne se compile pas, le kit se contente de l'ancien : le jeu marcherait, avec une moins bonne image et sans les corrections
+if (Select-String -LiteralPath $journal -SimpleMatch 'new graphics could not be built' -Quiet) {
+  Stop-Avec "La construction a échoué : le moteur d'affichage ne se compile pas. Tout est dans $journal" "The build failed: the renderer does not compile. All of it is in $journal"
+}
 $exe = "$kit\build\native-spartan\ps2run.exe"
 if (& "$outils\llvm-mingw\bin\llvm-objdump.exe" -p $exe | Select-String -SimpleMatch 'DLL Name: SDL2.dll') {
   Stop-Avec 'Le programme demande SDL2.dll : le réglage « un seul fichier » ne sert plus.' 'The program asks for SDL2.dll: the setting for a single file no longer works.'

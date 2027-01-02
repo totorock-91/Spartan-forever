@@ -110,11 +110,30 @@ def test_compteur_fps(kit, tmp_path):
 
 
 def test_reglages_de_depart_a_jour(kit):
-    """keys-depart.ini reprend le texte que le programme écrit lui-même, où deux réglages seulement sont changés : ses remarques sont donc toutes dans le programme"""
+    """keys-depart.ini reprend le texte que le programme écrit lui-même, où trois réglages seulement sont changés : ses remarques sont donc toutes dans le programme"""
     with open(os.path.join(kit, 'host', 'keymap.cpp'), encoding='utf-8') as f:
         source = f.read()
     with open(os.path.join(OUTILS, 'keys-depart.ini'), encoding='utf-8') as f:
         lignes = f.read().splitlines()
     remarques = [ligne[2:] for ligne in lignes if ligne.startswith('# ')]
     assert len(remarques) > 50 and [r for r in remarques if r not in source] == []
-    assert 'scale = 4' in lignes and 'renderer = pcsx2' in lignes and any('fps_counter' in r for r in remarques) and 'fast_forward_speed = 4' in lignes
+    assert {'scale = 4', 'renderer = pcsx2', 'widescreen = on', 'mouse_stick = camera', 'fast_forward_speed = 4'} <= set(lignes)
+
+
+TOUCHES = r'''
+#include "keymap.hpp"
+#include <cstdio>
+int main() { std::fputs(keymap::default_file_text().c_str(), stdout); }
+'''
+
+
+@pytest.mark.skipif(not shutil.which('clang++') or not shutil.which('sdl2-config'), reason='clang++ ou SDL2 manque')
+def test_touches_de_depart_du_programme(kit, tmp_path):
+    """« Restore defaults » du menu F1 doit rendre les mêmes touches que keys-depart.ini, et non celles d'un autre jeu"""
+    (tmp_path / 'essai.cpp').write_text(TOUCHES, encoding='utf-8')
+    hote, sdl = os.path.join(kit, 'host'), subprocess.run(['sdl2-config', '--cflags', '--libs'], check=True, capture_output=True, encoding='utf-8').stdout.split()
+    subprocess.run(['clang++', '-std=c++20', '-I', hote, '-I', os.path.join(kit, 'runtime', 'include'), str(tmp_path / 'essai.cpp'), os.path.join(hote, 'keymap.cpp'),
+                    '-o', str(tmp_path / 'essai.exe'), *sdl], check=True)
+    ecrit = subprocess.run([str(tmp_path / 'essai.exe')], check=True, capture_output=True, encoding='utf-8').stdout.splitlines()
+    def touches(lignes): return [x for x in lignes if ' = ' in x and not x.startswith('#') and x.split()[0] not in ('scale', 'renderer', 'widescreen')]
+    with open(os.path.join(OUTILS, 'keys-depart.ini'), encoding='utf-8') as f: assert touches(ecrit) == touches(f.read().splitlines()) != []

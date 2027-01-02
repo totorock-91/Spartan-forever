@@ -11,13 +11,11 @@
 /Spartan-PC/textures-png/
 /Spartan-PC/boutons-xbox/
 
-# programmes (ils contiennent le code du jeu traduit) et petits programmes graphiques du jeu
+# programmes (ils contiennent le code du jeu traduit)
 /Spartan-PC/linux/
 /Spartan-PC/windows/
 /Spartan-PC/ancienne-version/
 /Spartan-PC/version.txt
-/Spartan-PC/outils/vu0/
-/Spartan-PC/outils/vu1/
 
 # lanceur du menu (il contient le chemin du dossier), votre propre icône si vous en mettez une, et Spartan.exe, qui la porte
 /Spartan-PC/*.desktop

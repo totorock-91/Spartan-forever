@@ -87,8 +87,8 @@ if [ "$libre" -lt "$besoin" ]; then
   demande n "Il ne reste que $libre Go dans $travail, et il en faut environ $besoin. Continuer quand même ?" "Only $libre GB are free in $travail, and it takes about $besoin. Go on anyway?" || exit 1
 fi
 if jeu_ouvert; then arret "Le jeu est ouvert : fermez-le, puis relancez." "The game is open: close it, then start again."; fi
-# 4. le programme. Le lanceur et la copie aux touches Xbox cherchent un .iso dans le dossier du jeu et juste au-dessus : une image rangée ou nommée autrement y
-# est reliée, jamais par-dessus un autre fichier, et copiée là où les liens n'existent pas (exFAT)
+# 4. le programme. Le lanceur cherche un .iso dans le dossier du jeu et juste au-dessus : une image rangée ou nommée autrement y est reliée, jamais par-dessus un
+# autre fichier, et copiée là où les liens n'existent pas (exFAT)
 trouve=0; for f in "$jeu"/*.iso "$ici"/*.iso; do if [ -f "$f" ] && bon_disque "$f"; then trouve=1; break; fi; done
 if [ "$trouve" = 0 ]; then
   lien="${iso##*/}"; lien="$jeu/${lien%.*}"; if [ -e "$lien.iso" ]; then lien="$lien (SLES-53393)"; fi
@@ -110,8 +110,13 @@ if [ "$textures" = 1 ]; then
   "$jeu/outils/installer.sh" "$travail"
 fi
 # 6. et après
-taille="$(du -sh "$travail" 2> /dev/null | cut -f1)"
-if [ -e "$travail/.spartan-forever" ] && demande n "Effacer le dossier de travail ($taille) ? Le garder rend la prochaine mise à jour plus rapide." "Delete the work folder ($taille)? Keeping it makes the next update faster."; then rm -rf "$travail"; fi
+if [ -e "$travail/.spartan-forever" ]; then
+  image="$(sed -n 's/^image=//p' "$jeu/outils/construire.sh")"; octets="$(podman image inspect --format '{{.Size}}' "$image" 2> /dev/null || echo 0)"
+  go="$(( ($(du -sk "$travail" | cut -f1) + octets / 1024 + 524288) / 1048576 ))"
+  if demande n "Effacer les outils de construction, environ $go Go ? Les garder rend la prochaine mise à jour plus rapide." "Delete the build tools, about $go GB? Keeping them makes the next update faster."; then
+    rm -rf "$travail"; [ -z "$image" ] || podman rmi "$image" > /dev/null 2>&1 || true
+  fi
+fi
 echo
 dit "C'est prêt. Lancez « Spartan-forever » depuis le menu des applications, ou $jeu/Spartan.sh" "All done. Start \"Spartan-forever\" from the applications menu, or $jeu/Spartan.sh"
 if [ "$questions" = 1 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && demande o "Jouer maintenant ?" "Play now?"; then exec "$jeu/Spartan.sh"; fi

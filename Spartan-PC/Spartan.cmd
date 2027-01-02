@@ -10,16 +10,16 @@ if "%~1"=="--version" (
 if not exist "%ICI%windows\ps2run.exe" goto programme_absent
 set "DISQUE="
 set "IMAGE="
-rem L'image du disque : ici, dans le dossier au-dessus, ou dans boutons-xbox. Sans chemin devant *.iso, que le cmd de Wine 11 (Proton) ne sait pas chercher.
+rem L'image du disque : ici ou dans le dossier au-dessus. Sans chemin devant *.iso, que le cmd de Wine 11 (Proton) ne sait pas chercher.
 rem Celle du jeu europeen, meme s'il y en a d'autres a cote : sa taille suffit a la reconnaitre
-for %%D in ("%ICI%." "%ICI%.." "%ICI%boutons-xbox") do if not defined DISQUE (
+for %%D in ("%ICI%." "%ICI%..") do if not defined DISQUE (
   pushd "%%~D" 2> nul && (
     for %%F in (*.iso) do if not defined DISQUE if "%%~zF"=="2199420928" set "DISQUE=%%~D\%%F"
     popd
   )
 )
 rem Aucune n'a cette taille : chercher le nom du programme europeen au debut de chacune. Le PowerShell de Wine ne fait rien et dit oui a tout : la premiere est prise
-if not defined DISQUE for %%D in ("%ICI%." "%ICI%.." "%ICI%boutons-xbox") do if not defined DISQUE (
+if not defined DISQUE for %%D in ("%ICI%." "%ICI%..") do if not defined DISQUE (
   pushd "%%~D" 2> nul && (
     for %%F in (*.iso) do if not defined DISQUE (
       set "IMAGE=%%~D\%%F"
@@ -35,15 +35,10 @@ if not exist "%ICI%partie\keys.ini" (
   if not exist "%ICI%partie\" mkdir "%ICI%partie"
   copy /y "%ICI%outils\keys-depart.ini" "%ICI%partie\keys.ini" > nul
 )
-rem Icones des boutons : celles de la Xbox, sauf si une manette PlayStation est branchee sans manette Xbox.
-rem "set BOUTONS=xbox" ou "set BOUTONS=playstation" avant le lancement force le choix
-if not defined BOUTONS call :manette
-pushd "%ICI%boutons-xbox" 2> nul && (
-  for %%F in (*.dds) do if /i "%BOUTONS%"=="playstation" (del /q "%ICI%textures\%%F" > nul 2>&1) else (copy /y "%%F" "%ICI%textures\" > nul)
-  rem la copie du disque ou les textes disent LB, LT, RB, RT, si outils\disque-xbox.py l'a faite
-  for %%F in (*.iso) do if /i not "%BOUTONS%"=="playstation" set "DISQUE=%ICI%boutons-xbox\%%F"
-  popd
-)
+rem Les boutons de la manette qui joue : le programme la reconnait, et prend dans boutons-xbox les images des lettres A, B, X et Y quand ce n'est pas une
+rem manette PlayStation. "set BOUTONS=xbox" ou "set BOUTONS=playstation" avant le lancement force le choix
+set "PS2_TEX_BUTTONS=%ICI%boutons-xbox"
+set "PS2_BUTTONS=%BOUTONS%"
 if not defined PS2_TEX_PACK set "PS2_TEX_PACK=%ICI%textures"
 rem Direct3D 11 est la voie essayee ; "set PS2_GS_API=auto" avant le lancement laisse le programme choisir
 if not defined PS2_GS_API set "PS2_GS_API=d3d11"
@@ -84,11 +79,4 @@ rem les messages en francais sur un Windows en francais, en anglais ailleurs ; "
 set "FR="
 if not defined LANGUE for /f "tokens=3" %%L in ('reg query "HKCU\Control Panel\International" /v LocaleName 2^> nul') do set "LANGUE=%%L"
 if /i "%LANGUE:~0,2%"=="fr" set "FR=1"
-exit /b
-
-:manette
-set "BOUTONS=xbox"
-where pnputil > nul 2>&1 || exit /b
-pnputil /enum-devices /connected 2> nul | findstr /i /r "045E.*IG_" > nul && exit /b
-pnputil /enum-devices /connected 2> nul | findstr /i /r "054C.PID.0268 054C.PID.05C4 054C.PID.09CC 054C.PID.0BA0 054C.PID.0CE6 054C.PID.0DF2" > nul && set "BOUTONS=playstation"
 exit /b

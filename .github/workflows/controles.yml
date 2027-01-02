@@ -22,6 +22,8 @@ jobs:
         run: shellcheck -x setup.sh Spartan-PC/Spartan.sh Spartan-PC/outils/*.sh
       - name: Python
         run: uvx ruff@0.17.8 check
+      - name: SDL, pour essayer les touches de départ du programme
+        run: sudo apt-get -qq update && sudo apt-get -qq install -y libsdl2-dev
       - name: Tests
         env:
           KIT: ${{ runner.temp }}/kit

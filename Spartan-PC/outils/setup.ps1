@@ -47,6 +47,15 @@ if (-not [Environment]::Is64BitOperatingSystem -or -not $noyau::IsProcessorFeatu
   Stop-Avec "Ce processeur ne connaît pas l'AVX2 : le jeu ne démarrerait pas. Il faut un Intel Core de 2013 ou plus récent, ou un AMD Ryzen." `
     'This processor does not have AVX2: the game would not start. It takes an Intel Core from 2013 or later, or an AMD Ryzen.'
 }
+# Windows 11 peut refuser tout programme qu'il ne connaît pas, et ceux d'ici sont neufs. 0 : désactivé, 1 : activé, 2 : à l'essai, il ne refuse encore rien
+$controle = try { (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -Name VerifiedAndReputablePolicyState -ErrorAction Stop).VerifiedAndReputablePolicyState } catch { 0 }
+if ($controle -eq 1) {
+  Write-Host (Dit ("Le « Contrôle intelligent des applications » de Windows est activé. Il refuse les programmes que Windows ne connaît pas, et celui-ci va être fabriqué sur " +
+      "votre PC : le jeu risque de ne pas démarrer. Il n'y a pas d'exception pour un seul programme. Il se règle dans Sécurité Windows, Contrôle des applications et du navigateur, et vaut pour tout le PC.") `
+      ("Smart App Control is on. It blocks programs that Windows does not know, and this one will be made on your PC: the game may not start. There is no exception for a single " +
+      'program. Its setting is in Windows Security, App & browser control, and counts for the whole PC.')) -ForegroundColor Yellow
+  if (-not (Test-Oui $false 'Continuer quand même ?' 'Go on anyway?')) { exit 1 }
+}
 # 2. l'image du disque
 if (-not $Iso) { $Iso = Find-Disque $projet, $jeu, (Split-Path $projet) | Select-Object -First 1 }
 if (-not $Iso -and -not $Yes) {
@@ -77,8 +86,8 @@ $faire = if (Test-Path -LiteralPath "$jeu\textures") { $false } elseif ($Texture
 $besoin = if ($faire) { 8 } else { 5 }; $libre = [math]::Floor((New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($Work))).AvailableFreeSpace / 1GB)
 if ($libre -lt $besoin -and -not (Test-Oui $false "Il ne reste que $libre Go libres, et il en faut environ $besoin. Continuer quand même ?" "Only $libre GB are free, and it takes about $besoin. Go on anyway?")) { exit 1 }
 if (Test-JeuOuvert) { Stop-Avec 'Le jeu est ouvert : fermez-le, puis relancez.' 'The game is open: close it, then start again.' }
-# 4. le programme. Le lanceur et la copie aux touches Xbox cherchent un .iso dans le dossier du jeu et juste au-dessus : une image rangée ou nommée autrement y
-# est reliée, jamais par-dessus un autre fichier, et sans prendre de place si elle est sur le même disque dur
+# 4. le programme. Le lanceur cherche un .iso dans le dossier du jeu et juste au-dessus : une image rangée ou nommée autrement y est reliée, jamais par-dessus un
+# autre fichier, et sans prendre de place si elle est sur le même disque dur
 if (-not (Find-Disque $jeu, $projet)) {
   $lien = "$projet\$([IO.Path]::GetFileNameWithoutExtension($Iso))"; if (Test-Path -LiteralPath "$lien.iso") { $lien += ' (SLES-53393)' }
   try { [void](New-Item -ItemType HardLink -Path "$lien.iso" -Value $Iso) } catch {

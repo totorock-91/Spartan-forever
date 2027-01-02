@@ -13,27 +13,13 @@ Ce dossier est le jeu : les lanceurs, et tout ce que `setup` construit. Vous pou
 
 L'image du disque (`.iso`) doit se trouver dans ce dossier ou dans le dossier juste au-dessus. S'il y en a plusieurs, le lanceur prend celle du jeu européen (SLES-53393) ; s'il n'y a qu'un autre disque, il le dit.
 
-Pour un autre ordinateur, copiez ce dossier (environ 4,7 Go, sans `ancienne-version/`) et votre `.iso`. Sous Linux, lancez une fois `outils/lanceur-kde.sh` après un déplacement : il refait l'entrée du menu.
+Pour un autre ordinateur, copiez ce dossier (environ 1,6 Go, sans `ancienne-version/`) et votre `.iso`. Sous Linux, lancez une fois `outils/lanceur-kde.sh` après un déplacement : il refait l'entrée du menu.
 
 Au démarrage, choisissez la langue, puis « Mode 60Hz » si votre écran est à 60 Hz ou plus : le mouvement est plus régulier qu'en 50 Hz.
 
 ## Commandes
 
-Une manette branchée fonctionne directement. Au clavier (AZERTY) et à la souris, voir la dernière colonne :
-
-| Manette PS2 | Manette Xbox | Clavier et souris |
-|---|---|---|
-| Stick gauche | stick gauche | Z Q S D |
-| Stick droit | stick droit | I J K L |
-| Croix directionnelle | croix directionnelle | flèches |
-| Croix | A | Espace ou Entrée |
-| Rond | B | E |
-| Carré | X | clic gauche |
-| Triangle | Y | clic droit |
-| L1, R1 | LB, RB | Maj gauche, F |
-| L2, R2 | LT, RT | A, R |
-| L3, R3 | clic sur le stick gauche, droit | X, C |
-| Start, Select | Menu (☰), Affichage (⧉) | Échap, Tab |
+Les boutons et les touches sont dans la [présentation du projet](../README.fr.md#commandes). En plus :
 
 | Touche | Effet |
 |---|---|
@@ -50,11 +36,13 @@ Le menu F1 les écrit dans `partie/keys.ini`. Si vous effacez ce fichier, le lan
 
 - **Résolution** (*Resolution*) : jusqu'à 8 fois celle de la console. Si l'ordinateur est trop juste, descendez à 3 ou 2.
 - **Images par seconde** (*Pictures a second*) : 60 comme sur la console, ou 120 pour un écran qui en montre autant (50 ou 100 si vous avez choisi le mode 50 Hz). Le jeu garde sa vitesse, effets et vibrations compris. C'est deux fois plus de travail : si l'ordinateur ne suit pas pendant cinq secondes, le jeu revient à 60 jusqu'au prochain démarrage.
-- **16:9** (*Widescreen*) : on voit plus large. La 3D, les menus et les textes gardent leurs proportions ; pendant la partie, la vie, la boussole et les ennemis s'affichent dans les coins de l'écran.
+- **16:9** (*Widescreen*) : activé au premier démarrage. On voit plus large. La 3D, les menus et les textes gardent leurs proportions ; pendant la partie, la vie, la boussole et les ennemis s'affichent dans les coins de l'écran.
 - **Aspect de l'image** (*Picture look*, F2) : *Soft* est l'image normale, *Crisp* montre des pixels nets, *Sharp* accentue les détails.
 - **Image entière** : le jeu dessine une image de 448 lignes, puis la réduit à 224 pour les télévisions de son époque. Le programme montre l'image d'avant cette réduction. `PS2_GS_FIXES=wholePicture=0` rend l'image de la télévision.
 - **Sols et murs** : les lanceurs demandent un filtrage plus fin des textures vues de loin, sinon les joints des dalles deviennent des pointillés. `PS2_GS_FIXES=mipmap=1` rend le réglage du jeu.
-- **Boutons** : le jeu montre A, B, X et Y, et ses textes disent LB, LT, RB et RT. « START » garde son nom : c'est la touche Menu (☰). Les symboles PlayStation reviennent si une manette PlayStation est branchée au lancement, sans manette Xbox, ou si vous coupez les textures ×4. Pour choisir vous-même, lancez avec `BOUTONS=playstation` ou `BOUTONS=xbox` : dans Steam, `BOUTONS=playstation %command%` ; sous Windows, `set BOUTONS=playstation` avant `Spartan.cmd`.
+- **Boutons** : avec une manette PlayStation, ou sans manette, le jeu montre ses propres symboles et dit L1, L2, R1 et R2. Avec toute autre manette, il montre A, B, X et Y, et dit LB, LT, RB et RT. Ils changent quand vous prenez une autre manette ; seule une page de texte déjà ouverte garde ses mots jusqu'à ce que vous la rouvriez. Pour choisir vous-même, lancez avec `BOUTONS=playstation` ou `BOUTONS=xbox` : dans Steam, `BOUTONS=playstation %command%` ; sous Windows, `set BOUTONS=playstation` avant `Spartan.cmd`. Les lettres viennent avec les textures : sans le pack, le jeu garde ses symboles.
+- **Souris** : elle tourne la caméra quand vous jouez au clavier. Dans `keys.ini`, `mouse_speed` règle sa vitesse, `mouse_invert` retourne une direction, et `mouse_stick = off` ne lui laisse que ses clics.
+- **Deux puces graphiques dans un portable** : le jeu prend la plus rapide. Pour choisir : `DRI_PRIME` sous Linux, les réglages du pilote graphique sous Windows.
 - **Langue des messages** : celle du système, en français ou en anglais. `LANGUE=fr` ou `LANGUE=en` force le choix. Le menu F1, qui vient du traducteur, est en anglais.
 
 ## Sauvegardes
@@ -63,17 +51,17 @@ Le menu F1 les écrit dans `partie/keys.ini`. Si vous effacez ce fichier, le lan
 
 Une carte de PCSX2 marche aussi : mettez-la là, sous ce nom. L'installation ne touche jamais à `partie/` : vos sauvegardes, vos réglages et vos journaux restent quand vous mettez à jour.
 
-F5 garde le jeu entier tel qu'il est, et F8 le reprend. Ces sauvegardes rapides peuvent ne plus marcher avec une nouvelle version : sauvegardez aussi dans le jeu avant de mettre à jour.
+F5 garde le jeu entier tel qu'il est, et F8 le reprend (les 20 dernières sont gardées). Ces sauvegardes rapides peuvent ne plus marcher avec une nouvelle version : sauvegardez aussi dans le jeu avant de mettre à jour.
 
 ## Textures
 
 - `textures/` : le pack utilisé par le jeu, 1 688 fichiers aux noms de PCSX2.
 - `textures-png/` : les 472 mêmes images en PNG, à regarder ou à retoucher. `noms.csv` donne pour chacune ses noms dans le pack.
-- `boutons-xbox/` : les deux images où le jeu prend ses boutons, avec A, B, X et Y. Le lanceur les pose dans `textures/` ou les en retire. La copie de l'image du disque aux touches Xbox est dans le même dossier.
+- `boutons-xbox/` : les deux images où le jeu prend ses boutons, avec A, B, X et Y. Le programme les prend à la place de celles de `textures/` quand la manette le demande.
 
 Elles paraissent à moitié transparentes dans une visionneuse : c'est normal, 128 veut dire opaque sur PS2.
 
-Pour mettre votre propre version d'une texture, placez votre PNG dans `textures/` sous son nom PCSX2 et retirez le fichier `.dds` du même nom. Pour les deux images des boutons, retirez aussi les fichiers `.dds` de `boutons-xbox/`, sinon le lanceur remet les siens.
+Pour mettre votre propre version d'une texture, placez votre PNG dans `textures/` sous son nom PCSX2 et retirez le fichier `.dds` du même nom. Pour les lettres A, B, X et Y, changez les fichiers de `boutons-xbox/`.
 
 Deux retouches suivent l'agrandissement : les bords transparents (feuillages, cheveux) ne prennent plus de liseré noir, et les couleurs d'origine sont rétablies là où le modèle les décalait.
 
@@ -106,15 +94,22 @@ Le programme Linux demande glibc 2.39 ou plus, donc un système de 2024 ou plus 
 
 ## Les corrections
 
-Le traducteur est [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp), à une version précise, avec huit corrections rangées dans `outils/corrections/` :
+Le traducteur est [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp), à une version précise, avec onze corrections rangées dans `outils/corrections/` :
 
 | Correction | Ce qu'elle fait |
 |---|---|
 | `16-9-valeur-du-jeu` | Sans elle, le décor 3D disparaît quand le 16:9 est désactivé |
 | `compteur-fps` | Le compteur de FPS (touche F3 et menu F1) |
 | `demarrage-simultane` | Sans elle, le programme Linux peut s'arrêter au lancement si une autre copie démarre au même instant |
+| `deux-cartes` | Sur un portable à deux puces graphiques, le jeu tourne sur la plus rapide |
 | `fermeture-session` | Sans elle, le programme Linux peut planter si la session graphique se ferme pendant le jeu |
 | `image-entiere` | Montre les 448 lignes que le jeu dessine, et non les 224 qu'il en tire pour une télévision |
 | `interface-16-9` | Garde les proportions des menus, des textes et de l'affichage de la partie en 16:9 |
 | `sols-nets` | Sans elle, le filtrage des sols et des murs abîme les images qui ne sont pas dans le pack |
 | `vers-120-images` | 120 images par seconde, à la vitesse normale du jeu. Elle va avec `outils/pas-de-temps.pnach` : les instructions du jeu qui comptent en pas, en deux versions |
+| `visee-souris` | La souris tourne la caméra elle-même, et les touches de départ sont faites pour ce jeu |
+| `xbox-ou-playstation` | Les boutons de la manette qui joue, dans les images et dans les textes. Elle demande aussi aux manettes de PlayStation 4 et 5 de vibrer en Bluetooth |
+
+## Tout enlever
+
+Supprimez le dossier du projet. Sous Windows, aussi le raccourci du bureau, et `C:\spartan-forever` si l'installation y a travaillé. Sous Linux, aussi `~/.local/share/applications/spartan-forever.desktop`, et le conteneur si vous avez gardé les outils de construction : `podman rmi localhost/spartan-dev:ubuntu24.04`. Rien d'autre n'a été installé. Pour garder vos sauvegardes, copiez d'abord `partie/spartan.ps2`.

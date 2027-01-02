@@ -13,7 +13,7 @@ This folder is the game: the launchers, and everything that the setup builds. Yo
 
 The disc image must lie in this folder or in the folder just above. If there are several, the launcher takes the European game (SLES-53393); if there is only another disc, it says so.
 
-To move to another computer, copy this folder (about 4.7 GB, without `ancienne-version/`) and your `.iso`. On Linux, run `outils/lanceur-kde.sh` once after a move: it makes the menu entry again.
+To move to another computer, copy this folder (about 1.6 GB, without `ancienne-version/`) and your `.iso`. On Linux, run `outils/lanceur-kde.sh` once after a move: it makes the menu entry again.
 
 At the start, choose the language, then the 60 Hz mode if your screen runs at 60 Hz or more: movement is smoother than at 50 Hz.
 
@@ -25,11 +25,13 @@ The F1 menu writes them to `partie/keys.ini`. If you delete that file, the launc
 
 - **Resolution:** up to 8 times the console's. If the computer is too slow, go down to 3 or 2.
 - **Pictures a second:** 60 as on the console, or 120 for a screen that shows that many (50 or 100 if you chose the 50 Hz mode). The game keeps its speed, effects and vibration included. It takes twice the work: if the computer cannot keep up for five seconds, the game goes back to 60 until the next start.
-- **16:9:** you see more at the sides. Menus and texts keep their shape; while you play, health, compass and enemies are shown in the corners.
+- **16:9:** on at the first start. You see more at the sides. Menus and texts keep their shape; while you play, health, compass and enemies are shown in the corners.
 - **Picture look** (F2): *Soft* is the normal one, *Crisp* shows hard pixels, *Sharp* sharpens the picture.
 - **Whole picture:** the game draws 448 lines, then shrinks them to 224 for the televisions of its time. The program shows the picture from before. `PS2_GS_FIXES=wholePicture=0` gives the picture of the television back.
 - **Floors and walls:** the launchers ask for a finer filter for textures seen from afar; without it, the joints of the slabs turn into dots. `PS2_GS_FIXES=mipmap=1` gives the game's own setting back.
-- **Buttons:** the game shows A, B, X and Y, and its texts say LB, LT, RB and RT. The PlayStation symbols come back when a PlayStation controller is plugged in at the start without an Xbox one, or when you switch the texture pack off. To choose yourself: `BOUTONS=playstation` or `BOUTONS=xbox` before the start; in Steam, `BOUTONS=playstation %command%`.
+- **Buttons:** with a PlayStation controller, or without one, the game shows its own symbols and says L1, L2, R1 and R2. With any other controller, it shows A, B, X and Y and says LB, LT, RB and RT. They change when you take another controller; only a page of text that is open keeps its words until you open it again. To choose yourself: `BOUTONS=playstation` or `BOUTONS=xbox` before the start; in Steam, `BOUTONS=playstation %command%`. The letters come with the textures: without the pack, the game keeps its symbols.
+- **Mouse:** it turns the camera while you play with the keyboard. In `keys.ini`, `mouse_speed` says how fast, `mouse_invert` turns a direction round, and `mouse_stick = off` leaves the mouse only its clicks.
+- **Two graphics chips in a laptop:** the game takes the fast one. To choose: on Linux `DRI_PRIME`, on Windows the settings of the graphics driver.
 - **Language of the messages:** they follow your system, in French or in English. `LANGUE=en` or `LANGUE=fr` chooses.
 
 ## Saves
@@ -38,17 +40,17 @@ The F1 menu writes them to `partie/keys.ini`. If you delete that file, the launc
 
 A card from PCSX2 works too: put it there under that name. The setup never touches `partie/`: your saves, settings and logs stay when you update.
 
-F5 saves the whole game as it is, and F8 takes it back. These quick saves can stop working with a new version: save in the game as well before you update.
+F5 saves the whole game as it is, and F8 takes it back (the 20 newest are kept). These quick saves can stop working with a new version: save in the game as well before you update.
 
 ## Textures
 
 - `textures/`: the pack that the game uses, 1,688 files with PCSX2's names.
 - `textures-png/`: the same 472 pictures as PNG files, to look at or to change. `noms.csv` gives the names of each one in the pack.
-- `boutons-xbox/`: the two pictures in which the game finds its buttons, with A, B, X and Y. The launcher puts them into `textures/` or takes them out. The copy of the disc image with the Xbox button names is there too.
+- `boutons-xbox/`: the two pictures in which the game finds its buttons, with A, B, X and Y. The program takes them in place of those in `textures/` when the controller asks for it.
 
 They look half transparent in a viewer. That is normal: on a PlayStation 2, 128 means opaque.
 
-To use your own version of a texture, put your PNG file into `textures/` under its PCSX2 name and take away the `.dds` file with the same name. For the two pictures of the buttons, also take the `.dds` files out of `boutons-xbox/`, or the launcher puts its own back.
+To use your own version of a texture, put your PNG file into `textures/` under its PCSX2 name and take away the `.dds` file with the same name. For the letters A, B, X and Y, change the files in `boutons-xbox/`.
 
 ## Which version is installed
 
@@ -79,15 +81,22 @@ The Linux program needs glibc 2.39 or later, so a system from 2024 or later. `CO
 
 ## The patches
 
-The translator is [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp), at a fixed revision, with eight patches from `outils/corrections/`:
+The translator is [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp), at a fixed revision, with eleven patches from `outils/corrections/`:
 
 | Patch | What it does |
 |---|---|
 | `16-9-valeur-du-jeu` | Without it, the 3D view disappears when 16:9 is switched off |
 | `compteur-fps` | The frame rate counter (F3 and the F1 menu) |
 | `demarrage-simultane` | Without it, the Linux program can stop at the start when another copy starts at the same moment |
+| `deux-cartes` | On a laptop with two graphics chips, the game runs on the fast one |
 | `fermeture-session` | Without it, the Linux program can crash when the desktop session closes during the game |
 | `image-entiere` | Shows the 448 lines that the game draws, not the 224 it makes of them for a television |
 | `interface-16-9` | Keeps the shape of menus, texts and the in-game display in 16:9 |
 | `sols-nets` | Without it, the finer filter for floors and walls spoils the pictures that are not in the pack |
 | `vers-120-images` | 120 pictures a second at the game's own speed. It works together with `outils/pas-de-temps.pnach`, the instructions of the game that count in steps, in two versions |
+| `visee-souris` | The mouse turns the camera itself, and the first keys are those for this game |
+| `xbox-ou-playstation` | The buttons of the controller that plays, in the pictures and in the texts. It also asks PlayStation 4 and 5 controllers to vibrate over Bluetooth |
+
+## Remove everything
+
+Delete the project's folder. On Windows, also the shortcut on the desktop, and `C:\spartan-forever` if the setup worked there. On Linux, also `~/.local/share/applications/spartan-forever.desktop`, and the container if you kept the build tools: `podman rmi localhost/spartan-dev:ubuntu24.04`. Nothing else was installed. To keep your saves, first copy `partie/spartan.ps2`.

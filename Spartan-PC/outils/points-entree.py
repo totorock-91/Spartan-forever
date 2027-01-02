@@ -1,6 +1,11 @@
-"""Entry points the static pass cannot see: the constructor table and function pointers kept in data."""
-import sys,struct
-d=open(sys.argv[1],'rb').read(); base,off,size=0x200000,0x100,0x37c780
+"""Entry points the static pass cannot see: the constructor table and function pointers kept in data. This made entries.txt:
+
+  python3 points-entree.py "<disc image>.iso" > entries.txt"""
+import os,sys,struct
+sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'textures'))
+from disque import walk
+at=next(p for n,p,_ in walk(sys.argv[1]) if n=='SLES_533.93'); base,off,size=0x200000,0x100,0x37c780
+with open(sys.argv[1],'rb') as f: f.seek(at); d=f.read(off+size)
 W=struct.unpack('<%dI'%(size//4),d[off:off+size]); w=lambda a:W[(a-base)>>2]
 inr=lambda a: base<=a<base+size and not a&3
 JR=0x03E00008

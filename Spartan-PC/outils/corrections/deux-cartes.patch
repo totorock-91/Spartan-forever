@@ -1,0 +1,58 @@
+diff --git a/host/main.cpp b/host/main.cpp
+index 77bd82a..4d33330 100644
+--- a/host/main.cpp
++++ b/host/main.cpp
+@@ -787,6 +787,14 @@ static bool runs_pcsx2_renderer() {
+ }
+ #endif
+ 
++#ifdef _WIN32
++// A laptop with two graphics chips: the drivers of NVIDIA and AMD give the fast one to a program that has these names, else the one that saves power.
++extern "C" {
++__declspec(dllexport) unsigned long NvOptimusEnablement = 1;
++__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
++}
++#endif
++
+ int main(int argc, char **argv) {
+     // first: what can go wrong from here on is reported (crash::install), and this thread keeps stack for the report
+ #ifdef _WIN32
+diff --git a/pcsx2-gs/pcsx2/GS/Renderers/Vulkan/GSDeviceVK.cpp b/pcsx2-gs/pcsx2/GS/Renderers/Vulkan/GSDeviceVK.cpp
+index 3232ae2..5560969 100644
+--- a/pcsx2-gs/pcsx2/GS/Renderers/Vulkan/GSDeviceVK.cpp
++++ b/pcsx2-gs/pcsx2/GS/Renderers/Vulkan/GSDeviceVK.cpp
+@@ -24,7 +24,9 @@
+ 
+ #include "imgui.h"
+ 
++#include <algorithm>
+ #include <bit>
++#include <cstdlib>
+ #include <limits>
+ #include <mutex>
+ #include <sstream>
+@@ -251,6 +253,24 @@ GSDeviceVK::GPUList GSDeviceVK::EnumerateGPUs(VkInstance instance)
+ 	if (gpu_count < physical_devices.size())
+ 		physical_devices.resize(gpu_count);
+ 
++	// ps2-native-recomp: the first one draws when none is asked for. A laptop's fast chip goes before the one in its processor, and a program that only
++	// imitates a chip comes last, unless the player has chosen one with the variables of Mesa.
++	if (!std::getenv("DRI_PRIME") && !std::getenv("MESA_VK_DEVICE_SELECT"))
++	{
++		const auto place = [](VkPhysicalDevice device) {
++			VkPhysicalDeviceProperties props = {};
++			vkGetPhysicalDeviceProperties(device, &props);
++			switch (props.deviceType)
++			{
++				case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU: return 0;
++				case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU: return 1;
++				case VK_PHYSICAL_DEVICE_TYPE_CPU: return 3;
++				default: return 2;
++			}
++		};
++		std::stable_sort(physical_devices.begin(), physical_devices.end(), [&place](VkPhysicalDevice a, VkPhysicalDevice b) { return place(a) < place(b); });
++	}
++
+ 	gpus.reserve(physical_devices.size());
+ 	for (VkPhysicalDevice device : physical_devices)
+ 	{

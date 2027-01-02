@@ -25,10 +25,11 @@ for o in podman git python3; do command -v "$o" > /dev/null || { dit "Il manque 
 LC_ALL=C grep -aqF 'SLES_533.93;1' <(head -c 1048576 "$1") || {
   dit "« ${1##*/} » n'est pas l'image du jeu européen (SLES-53393), la seule que ces outils connaissent." \
     "'${1##*/}' is not an image of the European game (SLES-53393), the only one these tools know." >&2; exit 1; }
-[ "$(stat -Lc %s "$1")" = 2199420928 ] || dit "Attention : « ${1##*/} » n'a pas la taille attendue, 2 199 420 928 octets. La copie du disque est peut-être incomplète." \
-  "Warning: '${1##*/}' does not have the expected size, 2,199,420,928 bytes. The copy of the disc may be incomplete." >&2
+# et sa copie : abîmée, elle donnerait un jeu qui s'arrête on ne sait pourquoi
+[ "$(md5sum < "$1" | cut -d' ' -f1)" = 491931ef831f87bb22cceef3aca14871 ] || dit "Attention : « ${1##*/} » n'est pas la copie connue de ce disque (MD5 491931ef831f87bb22cceef3aca14871). Elle est peut-être abîmée, incomplète ou modifiée." \
+  "Warning: '${1##*/}' is not the known copy of this disc (MD5 491931ef831f87bb22cceef3aca14871). It may be damaged, incomplete or changed." >&2
 iso="$(readlink -f "$1")"; mkdir -p "$2"; t="$(cd "$2" && pwd)"; coeurs="${COEURS:-$(( ($(nproc) * 3 + 3) / 4 ))}"
-depot=https://github.com/exoteric33/ps2-native-recomp; version=f81bbfdee7bbf2a3d09ed043bf8fb54d77fd55b4
+depot=https://github.com/exoteric33/ps2-native-recomp; version=12a0107137fe7796114ffd8bb17d3bbff0625846
 image=localhost/spartan-dev:ubuntu24.04
 podman image exists "$image" || podman build -t "$image" -f "$ici/Containerfile" "$ici"
 dans() {  # dans <dossier des sources> <commande...> : dans le conteneur, en priorité basse
@@ -60,6 +61,11 @@ dit "== 2/4 traduction du jeu et programme Linux" "== 2/4 translation of the gam
 # la bibliothèque C++ dans le programme : celle du joueur est souvent plus ancienne que celle du conteneur (voir Containerfile)
 note 2-linux.log dans "$t/linux" env LDFLAGS="-static-libstdc++ -static-libgcc" bash scripts/port.sh spartan /disc/spartan.iso \
   --native-only --no-explore --pnach games/spartan/pas-de-temps.pnach
+# quand le moteur d'affichage de PCSX2 ne se compile pas, le kit se contente de l'ancien : le jeu marcherait, avec une moins bonne image et sans les corrections
+if grep -q 'new graphics could not be built' "$t/2-linux.log"; then
+  tail -n 20 "$t"/linux/build/renderer-native-*/failed.log >&2
+  dit "La construction a échoué : le moteur d'affichage ne se compile pas. Tout est dans $t/2-linux.log" "The build failed: the renderer does not compile. All of it is in $t/2-linux.log" >&2; exit 1
+fi
 cp "$t/linux/build/native-spartan/ps2run" "$t/resultat/linux/"
 dit "== 3/4 compilateur pour Windows" "== 3/4 compiler for Windows"
 [ -d "$t/windows/third_party/llvm-mingw" ] || note 3-windows-outils.log dans "$t/windows" sh scripts/fetch_win_cross.sh

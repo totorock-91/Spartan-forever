@@ -60,20 +60,22 @@ foreach ($d in @(@('textures', 'textures'), @('png', 'textures-png'))) {
     Write-Host (Dit "$($d[1]) : mis en place" "$($d[1]): in place")
   }
 }
-# pour les boutons, seules les images comptent : leur dossier peut n'avoir encore que la copie du disque
 $boutons = @(if (Test-Path -LiteralPath "$Travail\boutons-xbox") { Get-ChildItem -LiteralPath "$Travail\boutons-xbox" -Filter *.dds })
 [void][IO.Directory]::CreateDirectory("$jeu\boutons-xbox")
 if ($boutons -and -not (Get-ChildItem -LiteralPath "$jeu\boutons-xbox" -Filter *.dds)) { $boutons | Copy-Item -Destination "$jeu\boutons-xbox"; Write-Host (Dit 'boutons-xbox : copié' 'boutons-xbox: copied') }
+# jusqu'à la version 2.0.0, le lanceur posait les boutons Xbox dans textures\, et leurs noms demandaient une copie du disque. Le programme fait les deux lui-même
+foreach ($b in Get-ChildItem -LiteralPath "$jeu\boutons-xbox" -Filter *.dds) {
+  $pose = "$jeu\textures\$($b.Name)"; if ((Test-Path -LiteralPath $pose) -and (Get-Empreinte $pose) -eq (Get-Empreinte $b.FullName)) { Remove-Item -LiteralPath $pose }
+}
+foreach ($b in Get-ChildItem -LiteralPath "$jeu\boutons-xbox" -Filter '* (touches Xbox).iso') {
+  $original = $b.Name -replace ' \(touches Xbox\)\.iso$', '.iso'
+  if ((Test-Path -LiteralPath "$jeu\$original") -or (Test-Path -LiteralPath "$jeu\..\$original")) {
+    Remove-Item -LiteralPath $b.FullName; Write-Host (Dit 'Copie du disque aux touches Xbox : effacée, elle ne sert plus' 'Copy of the disc with the Xbox button names: deleted, it has no use any more')
+  }
+}
 if (-not (Test-Path -LiteralPath "$jeu\textures")) {
   Write-Host (Dit "Pas encore de textures ×4 : outils\textures.cmd les fait, puis relancez construire.cmd avec -Installer. Ou copiez le dossier textures d'un autre PC." `
     'No ×4 textures yet: outils\textures.cmd makes them, then run construire.cmd with -Installer again. Or copy the folder textures from another PC.')
-}
-if (-not (Get-ChildItem -LiteralPath $jeu -Directory -Filter boutons-xbox | Get-ChildItem -Filter *.iso)) {
-  $python = "$Travail\kit\tools\portable\python\python.exe"; if (Test-Path -LiteralPath $python) { & $python -I -X utf8 "$ici\disque-xbox.py" } else { $global:LASTEXITCODE = 1 }
-  if ($LASTEXITCODE) {
-    Write-Host (Dit "Pas de copie du disque aux touches Xbox pour l'instant : le jeu écrira L1, L2, R1, R2." `
-      'No copy of the disc with the Xbox button names for now: the game will write L1, L2, R1, R2.')
-  }
 }
 Write-Host (Dit 'Installé :' 'Installed:'); & "$jeu\Spartan.cmd" --version
 exit 0

@@ -7,7 +7,7 @@
 # Ryzen 7 5800X. Un calcul interrompu reprend où il s'était arrêté. Il faut curl et Internet la première fois ; Upscayl n'est pas
 # nécessaire, son modèle vient de Real-ESRGAN.
 # Résultat : <dossier de travail>/textures (le pack), <dossier de travail>/png (les mêmes images en PNG, à retoucher) et
-# <dossier de travail>/boutons-xbox (les boutons A, B, X, Y que pose le lanceur).
+# <dossier de travail>/boutons-xbox (les boutons A, B, X, Y, pour une manette Xbox).
 set -euo pipefail
 ici="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 # shellcheck source=Spartan-PC/outils/langue.sh
@@ -20,14 +20,14 @@ if [ $# -ne 2 ] || [ ! -f "$1" ]; then
 All of it is computed on the PROCESSOR, at low priority: the graphics card has nothing to do. It takes about 30 minutes on a Ryzen 7 5800X. When
 it is interrupted, it goes on where it stopped. It takes curl and the Internet the first time; Upscayl is not needed.
 Result: <work folder>/textures (the pack), <work folder>/png (the same pictures, to look at or to change) and <work folder>/boutons-xbox
-(the buttons A, B, X and Y that the launcher puts in place)."
+(the buttons A, B, X and Y, for an Xbox controller)."
   exit 2
 fi
 command -v curl > /dev/null || { dit "Il manque « curl » : installez-le, puis relancez." "'curl' is missing: install it, then start again." >&2; exit 1; }
 iso="$(readlink -f "$1")"; mkdir -p "$2"; t="$(cd "$2" && pwd)"
 if [ -e "$t/textures" ]; then dit "$t/textures existe déjà : déplacez-le d'abord." "$t/textures is already there: move it away first." >&2; exit 1; fi
 # textures.ps1 lit ces deux lignes : les mêmes fichiers sous Windows
-table=https://raw.githubusercontent.com/exoteric33/ps2-native-recomp/f81bbfdee7bbf2a3d09ed043bf8fb54d77fd55b4/pcsx2-gs/pcsx2/GS/GSTables.cpp
+table=https://raw.githubusercontent.com/exoteric33/ps2-native-recomp/12a0107137fe7796114ffd8bb17d3bbff0625846/pcsx2-gs/pcsx2/GS/GSTables.cpp
 archive=https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip; empreinte=e5aa6eb131234b87c0c51f82b89390f5e3e642b7b70f2b9bbe95b6a285a40c96
 # uv va chercher Python et ses bibliothèques. S'il n'est pas installé, le même que sous Windows, dans le dossier de travail
 uv="$(command -v uv || true)"

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.0 (2 January 2027)
+
+- **PlayStation or Xbox buttons at any moment.** The game shows those of the controller in your hands, and changes them while you play. Before, they were chosen at the start, and only Sony's own controllers counted as PlayStation ones.
+- PlayStation 4 and 5 controllers are now asked to vibrate over Bluetooth too: the library that reads controllers leaves that off. Not tried with a real one yet. With two controllers, the one you press plays.
+- **The mouse turns the camera**, as far as it moves, up and down too. New keys made for this game: left and right click strike, Space jumps, left Shift raises the shield. Your own `keys.ini` stays as it is: delete `Spartan-PC/partie/keys.ini` to take the new keys.
+- 16:9 from the first start.
+- On a laptop with two graphics chips, the game runs on the fast one.
+- The game no longer needs a second copy of the disc: 2.2 GB less on most computers, and a shorter setup. The textures take half as much room on Linux.
+- The setup warns when Smart App Control of Windows 11 could block the game, checks that the disc image is a good copy, stops when the renderer does not compile, and offers to delete all the build tools at the end.
+- On Linux, a game that stops on an error says so.
+- The newest revision of the translator: changing the renderer in the F1 menu no longer crashes on some Windows computers, and the log of a crash says much more.
+- "Show keys" in the F1 menu described another game.
+
 ## 2.0.0 (1 January 2027)
 
 The first public version. The project is now called **Spartan-forever**.

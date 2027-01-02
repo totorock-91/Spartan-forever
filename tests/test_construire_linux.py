@@ -18,7 +18,12 @@ for mot in "$@"; do case "$mot" in *:/work) sources="${mot%:/work}" ;; esac; don
 mkdir -p "$sources"/build/{native,win}-spartan "$sources/third_party/llvm-mingw"
 echo linux > "$sources/build/native-spartan/ps2run"; echo windows > "$sources/build/win-spartan/ps2run.exe"
 echo "fait : $*"
+if [ -n "$SANS_MOTEUR" ]; then    # ce que dit port.sh quand il se contente de l'ancien moteur d'affichage
+  mkdir -p "$sources/build/renderer-native-1"; echo "erreur de compilation simulée" > "$sources/build/renderer-native-1/failed.log"
+  echo "renderer: the new graphics could not be built on this PC, so the game is built with the classic graphics only"
+fi
 '''
+FAUX_MD5SUM = '#!/bin/sh\ncat > /dev/null; echo "${MD5:-491931ef831f87bb22cceef3aca14871}  -"\n'    # celui du vrai disque
 
 
 @pytest.fixture
@@ -45,17 +50,15 @@ def construit(tmp_path):
     texte, n = re.subn(r'^depot=.*$', f'depot={kit}; version={git("rev-parse", "HEAD")}', script.read_text(encoding='utf-8'), flags=re.M)
     assert n == 1
     script.write_text(texte, encoding='utf-8')
-    (faux / 'podman').write_text(FAUX_PODMAN)
-    (faux / 'podman').chmod(0o755)
-    with open(tmp_path / 'jeu.iso', 'wb') as f:
-        f.write(DISQUE_EUROPEEN)
-        f.truncate(2199420928)    # la taille du vrai disque ; le fichier n'occupe pas cette place
-    (tmp_path / 'coupe.iso').write_bytes(DISQUE_EUROPEEN)
+    for nom, contenu in (('podman', FAUX_PODMAN), ('md5sum', FAUX_MD5SUM)):
+        (faux / nom).write_text(contenu)
+        (faux / nom).chmod(0o755)
+    (tmp_path / 'jeu.iso').write_bytes(DISQUE_EUROPEEN)
     (tmp_path / 'autre.iso').write_bytes(AUTRE_DISQUE)
 
-    def lance(echoue='', disque='jeu.iso'):
+    def lance(echoue='', disque='jeu.iso', **env):
         r = subprocess.run([str(script), str(tmp_path / disque), str(travail)], capture_output=True, encoding='utf-8',
-                           env={**os.environ, 'PATH': f'{faux}:{os.environ["PATH"]}', 'ECHOUE': echoue})
+                           env={**os.environ, 'PATH': f'{faux}:{os.environ["PATH"]}', 'ECHOUE': echoue, **env})
         return r, travail
     return lance
 
@@ -97,6 +100,13 @@ def test_autre_edition_refusee_avant_tout_telechargement(construit):
     assert r.returncode == 1 and "« autre.iso » n'est pas l'image du jeu européen (SLES-53393)" in r.stderr and not travail.exists()
 
 
-def test_copie_du_disque_incomplete_signalee(construit):
-    r, travail = construit(disque='coupe.iso')
-    assert r.returncode == 0 and "n'a pas la taille attendue" in r.stderr and (travail / 'resultat' / 'version.txt').exists()
+def test_sans_le_moteur_d_affichage_rien_n_est_livre(construit):
+    """le kit se contente alors de l'ancien : le jeu marcherait, avec une moins bonne image, et rien ne le dirait"""
+    r, travail = construit(SANS_MOTEUR='1')
+    assert r.returncode == 1 and 'erreur de compilation simulée' in r.stderr and "le moteur d'affichage ne se compile pas" in r.stderr
+    assert not (travail / 'resultat' / 'version.txt').exists()
+
+
+def test_copie_du_disque_abimee_signalee(construit):
+    r, travail = construit(MD5='d41d8cd98f00b204e9800998ecf8427e')
+    assert r.returncode == 0 and "« jeu.iso » n'est pas la copie connue de ce disque" in r.stderr and (travail / 'resultat' / 'version.txt').exists()

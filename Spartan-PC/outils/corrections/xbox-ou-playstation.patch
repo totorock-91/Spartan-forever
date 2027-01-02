@@ -1,0 +1,366 @@
+diff --git a/host/keymap.cpp b/host/keymap.cpp
+index fa1b0df..dc13138 100644
+--- a/host/keymap.cpp
++++ b/host/keymap.cpp
+@@ -276,7 +276,26 @@ std::string pad_bind_word(PadBind bind) {
+     return "none";
+ }
+ 
++static bool g_playstation_names = false;
++void name_pad_buttons(bool playstation) { g_playstation_names = playstation; }
++
+ std::string pad_bind_name(PadBind bind) {
++    if (g_playstation_names) {
++        if (bind.kind == PadBindKind::AxisPos && bind.code == SDL_CONTROLLER_AXIS_TRIGGERLEFT) return "L2";
++        if (bind.kind == PadBindKind::AxisPos && bind.code == SDL_CONTROLLER_AXIS_TRIGGERRIGHT) return "R2";
++        if (bind.kind == PadBindKind::Button) switch (bind.code) {
++            case SDL_CONTROLLER_BUTTON_A: return "Cross";
++            case SDL_CONTROLLER_BUTTON_B: return "Circle";
++            case SDL_CONTROLLER_BUTTON_X: return "Square";
++            case SDL_CONTROLLER_BUTTON_Y: return "Triangle";
++            case SDL_CONTROLLER_BUTTON_BACK: return "Share";
++            case SDL_CONTROLLER_BUTTON_START: return "Options";
++            case SDL_CONTROLLER_BUTTON_GUIDE: return "PS button";
++            case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return "L1";
++            case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return "R1";
++            default: break;
++        }
++    }
+     if (bind.kind == PadBindKind::Button) {
+         switch (bind.code) {
+         case SDL_CONTROLLER_BUTTON_A: return "A";
+diff --git a/host/keymap.hpp b/host/keymap.hpp
+index 12c5bfa..38aaca5 100644
+--- a/host/keymap.hpp
++++ b/host/keymap.hpp
+@@ -135,6 +135,7 @@ std::string with_controller_port1(const std::string &file_text, const std::strin
+ 
+ std::string pad_bind_word(PadBind bind);      // "a", "axis:lefttrigger+", "none" (for keys.ini)
+ std::string pad_bind_name(PadBind bind);      // "A", "LT", "None" (for UI)
++void name_pad_buttons(bool playstation);      // from now on pad_bind_name says "Cross", "L2" in their place
+ bool parse_pad_bind(const std::string &text, PadBind &out);
+ std::string with_pad_input(const std::string &file_text, int action, PadBind bind);
+ std::string pad_row_refusal(int action);  // why this row takes no controller button (the stick directions, Roll); "" when it takes one
+diff --git a/host/window.cpp b/host/window.cpp
+index 003445d..e66615e 100644
+--- a/host/window.cpp
++++ b/host/window.cpp
+@@ -545,6 +545,30 @@ void open_pad(int device) {
+                  ps2::pad_count() == 4 ? "the four ports" : "both ports");
+ }
+ 
++// One player: the controller that is used is the first one, whichever port it was given when it was plugged in.
++void play_with(SDL_JoystickID id) {
++    if (ps2::g_options.netplay_enabled || ps2::pad_count() != 2 || !g_pads[1] || SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(g_pads[1])) != id) return;
++    std::swap(g_pads[0], g_pads[1]);
++    std::fprintf(stderr, "[pad] %s (%s) plays now\n", or_unknown(SDL_GameControllerName(g_pads[0])), pad_kind(g_pads[0]));
++}
++
++// Which buttons the game shows (ps2/video.hpp): those of the controller that plays. Without one the console's own, whose names the key card has.
++// PS2_BUTTONS=xbox or PS2_BUTTONS=playstation: always those.
++void tell_buttons() {
++    static const std::string always = ps2::os::env("PS2_BUTTONS");
++    const int first = always.empty() ? 0 : std::tolower(static_cast<unsigned char>(always[0]));
++    bool xbox = first == 'x', playstation = first == 'p';
++    if (!xbox && !playstation && g_pads[0]) {
++        const SDL_GameControllerType type = SDL_GameControllerGetType(g_pads[0]);
++        playstation = type == SDL_CONTROLLER_TYPE_PS3 || type == SDL_CONTROLLER_TYPE_PS4 || type == SDL_CONTROLLER_TYPE_PS5;
++        xbox = !playstation;
++    }
++    keymap::name_pad_buttons(playstation);
++    if (xbox == ps2::xbox_buttons()) return;
++    ps2::set_xbox_buttons(xbox);
++    std::fprintf(stderr, "[pad] the game shows the buttons of %s\n", xbox ? "an Xbox controller" : "the console");
++}
++
+ void close_pad(SDL_JoystickID id) {
+     for (int port = 0; port < ps2::pad_count(); ++port) {
+         SDL_GameController *&pad = g_pads[port];
+@@ -2428,6 +2452,8 @@ void poll() {
+         }
+         if (e.type == SDL_KEYDOWN || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_CONTROLLERBUTTONDOWN)
+             if (const bool mouse = e.type != SDL_CONTROLLERBUTTONDOWN; mouse != std::exchange(g_mouse_plays, mouse)) apply_mouse_mode();
++        if (e.type == SDL_CONTROLLERBUTTONDOWN) play_with(e.cbutton.which);
++        if (e.type == SDL_CONTROLLERAXISMOTION && std::abs(e.caxis.value) > 20000) play_with(e.caxis.which);
+         if (menu_event(e)) continue;
+         if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F11 && !e.key.repeat) toggle_fullscreen();
+         // F1 the quick menu (menu_event), F3 the FPS counter, F5 quick save, F8 quick load, F9 "something is wrong here" (the game's own buttons: keys.ini,
+@@ -2471,6 +2497,7 @@ void poll() {
+         }
+         if (e.type == SDL_CONTROLLERDEVICEREMOVED) {
+             close_pad(e.cdevice.which);
++            if (!g_pads[0] && g_pads[1]) play_with(SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(g_pads[1])));
+             match_port1_controller();
+             if (g_menu.is_open() && g_menu.on_keys_page()) menu_paint();
+         }
+@@ -2486,6 +2513,7 @@ void poll() {
+         }
+     }
+     tell_in_front();
++    tell_buttons();
+     window_stage("reading the controllers");
+     const auto after_events = ps2::hitch::on() ? ps2::hitch::Clock::now() : ps2::hitch::Clock::time_point{};
+     for (int port = 0; port < ps2::pad_count(); ++port) poll_port(port);
+@@ -3083,6 +3111,9 @@ bool open_window(bool fullscreen) {
+     // Windows gives the window the screen's own pixels. Without it a 3840 x 2160 screen set to 200 % is 1920 x 1080 to the program, and
+     // Windows enlarges the finished picture. Sizes stay in points, so the window is as large as before.
+     SDL_SetHint(SDL_HINT_WINDOWS_DPI_SCALING, "1");
++    // SDL 2 leaves the motors of a PlayStation 4 or 5 controller off over Bluetooth, unless it is asked for them
++    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS4_RUMBLE, "1");
++    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS5_RUMBLE, "1");
+     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
+         std::fprintf(stderr, "SDL: %s\n", SDL_GetError());
+         return false;
+diff --git a/pcsx2-gs/pcsx2/GS/Renderers/HW/GSTextureReplacements.cpp b/pcsx2-gs/pcsx2/GS/Renderers/HW/GSTextureReplacements.cpp
+index 3ae8b84..12b393b 100644
+--- a/pcsx2-gs/pcsx2/GS/Renderers/HW/GSTextureReplacements.cpp
++++ b/pcsx2-gs/pcsx2/GS/Renderers/HW/GSTextureReplacements.cpp
+@@ -163,6 +163,13 @@ namespace GSTextureReplacements
+ 	/// ps2-native-recomp: optional explicit replacement directory overriding <EmuFolders::Textures>/<serial>/replacements.
+ 	static std::string s_explicit_dir;
+ 
++	/// ps2-native-recomp: the folder of SetButtonsDirectory, and its files whose names the pack has too. While they are in use they stand in
++	/// s_replacement_texture_filenames, and the pack's own wait here.
++	static std::string s_buttons_dir;
++	static std::unordered_map<TextureName, std::string> s_buttons;
++	static bool s_buttons_on = false;
++	static void SwapButtons();
++
+ 	/// Loader/dumper thread.
+ 	static std::thread s_worker_thread;
+ 	static std::mutex s_worker_thread_mutex;
+@@ -365,6 +372,44 @@ void GSTextureReplacements::SetExplicitDirectory(std::string dir)
+ 	s_explicit_dir = std::move(dir);
+ }
+ 
++void GSTextureReplacements::SetButtonsDirectory(std::string dir)
++{
++	s_buttons_dir = std::move(dir);
++}
++
++void GSTextureReplacements::SwapButtons()
++{
++	std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
++	for (auto& [name, file] : s_buttons)
++	{
++		s_replacement_texture_filenames[name].swap(file);
++		s_failed_replacement_textures.erase(name);
++		if (const auto it = s_replacement_texture_cache.find(name); it != s_replacement_texture_cache.end())
++		{
++			s_replacement_texture_cache_bytes -= GetReplacementTextureBytes(it->second);
++			s_replacement_texture_cache.erase(it);
++			std::erase(s_replacement_texture_cache_order, name);
++		}
++	}
++}
++
++bool GSTextureReplacements::UseButtons(bool on)
++{
++	if (on == s_buttons_on)
++		return false;
++	s_buttons_on = on;
++	if (s_buttons.empty())
++		return false;
++	SyncWorkerThread();
++	SwapButtons();
++	return true;
++}
++
++bool GSTextureReplacements::ButtonsInUse()
++{
++	return s_buttons_on && !s_buttons.empty();
++}
++
+ u32 GSTextureReplacements::GetReplacementFileCount()
+ {
+ 	return static_cast<u32>(s_replacement_texture_filenames.size());
+@@ -460,6 +505,7 @@ void GSTextureReplacements::ReloadReplacementMap()
+ 	{
+ 		s_replacement_texture_filenames.clear();
+ 		s_replacement_textures_without_clut_hash.clear();
++		s_buttons.clear(); // ps2-native-recomp
+ 
+ 		std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
+ 		ClearReplacementTextureCache();
+@@ -525,6 +571,20 @@ void GSTextureReplacements::ReloadReplacementMap()
+ 		s_replacement_textures_without_clut_hash.insert(name.value());
+ 	}
+ 
++	// ps2-native-recomp: SetButtonsDirectory
++	if (!s_buttons_dir.empty() && FileSystem::FindFiles(s_buttons_dir.c_str(), "*", FILESYSTEM_FIND_FILES, &files))
++	{
++		for (FILESYSTEM_FIND_DATA& fd : files)
++		{
++			filename = Path::GetFileName(fd.FileName);
++			const std::optional<TextureName> name = GetLoader(filename) ? ParseReplacementName(filename) : std::nullopt;
++			if (name && s_replacement_texture_filenames.contains(*name))
++				s_buttons.emplace(*name, std::move(fd.FileName));
++		}
++		if (s_buttons_on)
++			SwapButtons();
++	}
++
+ 	if (!s_replacement_texture_filenames.empty())
+ 	{
+ 		if (GSConfig.PrecacheTextureReplacements)
+@@ -816,6 +876,7 @@ void GSTextureReplacements::ClearReplacementTextures()
+ {
+ 	s_replacement_texture_filenames.clear();
+ 	s_replacement_textures_without_clut_hash.clear();
++	s_buttons.clear(); // ps2-native-recomp
+ 
+ 	std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
+ 	ClearReplacementTextureCache();
+diff --git a/pcsx2-gs/pcsx2/GS/Renderers/HW/GSTextureReplacements.h b/pcsx2-gs/pcsx2/GS/Renderers/HW/GSTextureReplacements.h
+index 28d8f6d..4935f73 100644
+--- a/pcsx2-gs/pcsx2/GS/Renderers/HW/GSTextureReplacements.h
++++ b/pcsx2-gs/pcsx2/GS/Renderers/HW/GSTextureReplacements.h
+@@ -31,6 +31,11 @@ namespace GSTextureReplacements
+ 
+ 	void Initialize();
+ 	void SetExplicitDirectory(std::string dir); // ps2-native-recomp: the pack is this folder, whatever its name
++	// ps2-native-recomp: pictures with the buttons of another controller. UseButtons(true): they stand in for those of the pack with the same names;
++	// true when that changed anything, and the textures must be looked up again.
++	void SetButtonsDirectory(std::string dir);
++	bool UseButtons(bool on);
++	bool ButtonsInUse();
+ 	u32 GetReplacementFileCount(); // ps2-native-recomp
+ 	void GameChanged();
+ 	void ReloadReplacementMap();
+diff --git a/runtime/include/ps2/video.hpp b/runtime/include/ps2/video.hpp
+index 7c15e7a..8854c68 100644
+--- a/runtime/include/ps2/video.hpp
++++ b/runtime/include/ps2/video.hpp
+@@ -19,4 +19,9 @@ void set_tex_pack_loaded(bool loaded);
+ bool tex_pack_loaded();
+ void set_tex_pack_on(bool on);
+ bool tex_pack_on();
++// The buttons the game shows: the console's own, or those of an Xbox controller. The window's side asks, by the controller that plays. A renderer with
++// a texture pack takes the pictures from the folder PS2_TEX_BUTTONS and says when they are in use; then the game's words follow (system.cpp, name_buttons).
++void set_xbox_buttons(bool on);
++bool xbox_buttons();
++void set_xbox_buttons_shown(bool shown);
+ }
+diff --git a/runtime/src/gs/pcsx2/wire.cpp b/runtime/src/gs/pcsx2/wire.cpp
+index 4c71d80..9b0ed7c 100644
+--- a/runtime/src/gs/pcsx2/wire.cpp
++++ b/runtime/src/gs/pcsx2/wire.cpp
+@@ -479,17 +479,22 @@ void on_loss(const char* why)
+ // The depth copies and the read-back buffers belong to the device that goes; kept, they would be used on the next one.
+ void on_closing();
+ 
+-// The folder of the texture pack, or nothing: not set, "0", or not there.
+-std::string pack_folder()
++// A folder that an environment variable names, in UTF-8; "" when it is not set.
++std::string folder_from(const char* variable)
+ {
+-	std::string pack;
+ #ifdef _WIN32
+-	if (const wchar_t* value = _wgetenv(L"PS2_TEX_PACK"))
+-		pack = StringUtil::WideStringToUTF8String(value);
++	const wchar_t* value = _wgetenv(StringUtil::UTF8StringToWideString(variable).c_str());
++	return value ? StringUtil::WideStringToUTF8String(value) : std::string();
+ #else
+-	if (const char* value = std::getenv("PS2_TEX_PACK"))
+-		pack = value;
++	const char* value = std::getenv(variable);
++	return value ? value : "";
+ #endif
++}
++
++// The folder of the texture pack, or nothing: not set, "0", or not there.
++std::string pack_folder()
++{
++	std::string pack = folder_from("PS2_TEX_PACK");
+ 	if (pack.empty() || pack == "0")
+ 		return {};
+ 	pack = Path::RealPath(pack);
+@@ -545,6 +550,7 @@ bool open(const BackendOptions& options)
+ 	// The texture pack (PS2_TEX_PACK): PCSX2's loader reads the chosen folder itself. It is opened switched on, so that what it finds is known.
+ 	const std::string pack = pack_folder();
+ 	GSTextureReplacements::SetExplicitDirectory(pack);
++	GSTextureReplacements::SetButtonsDirectory(folder_from("PS2_TEX_BUTTONS"));
+ 	EmuConfig.GS.LoadTextureReplacements = !pack.empty();
+ 	ps2::set_tex_pack_loaded(false);
+ 	// the fixes for this game: PCSX2's list (PS2_GS_LIST=0 leaves it out), then what the player sets
+@@ -705,6 +711,9 @@ void vsync(const PrivRegs& regs)
+ 	const std::uint64_t csr = regs.field ? 0 : 0x2000;
+ 	std::memcpy(g_registers + 0x1000, &csr, 8);
+ 	count_vsync();
++	if (GSTextureReplacements::UseButtons(ps2::xbox_buttons())) // another controller plays: its pictures from the next draw on
++		g_gs_renderer->PurgeTextureCache(true, false, true);
++	ps2::set_xbox_buttons_shown(GSTextureReplacements::ButtonsInUse());
+ 	GSvsync(static_cast<u32>(regs.field), true);
+ }
+ 
+@@ -1144,6 +1153,7 @@ BackendStats stats()
+ 
+ void close()
+ {
++	ps2::set_xbox_buttons_shown(false); // the classic renderer draws the pack's own
+ 	g_guard.tell();
+ 	GSclose(); // on_closing first
+ }
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+index 22a2e09..1a50f90 100644
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -164,6 +164,7 @@ std::atomic<std::uint32_t> g_video_options{0};
+ std::atomic<std::uint32_t> g_video_scale{1};
+ std::atomic<bool> g_tex_pack_loaded{false};
+ std::atomic<bool> g_tex_pack_on{true};
++std::atomic<bool> g_xbox_buttons{[] { const char *always = std::getenv("PS2_BUTTONS"); return always && (*always == 'x' || *always == 'X'); }()}, g_xbox_buttons_shown{false};
+ 
+ std::uint64_t next_event_time() {
+     std::uint64_t t = UINT64_MAX;
+@@ -424,6 +425,31 @@ void keep_step_length() {
+                 st8(trail + kFlags, ld8(trail + kFlags) & ~4u);  // "runs already": without it a trail leaves out one place, as after a pause
+ }
+ 
++// Spartan: Total Warrior: the list of moves names four buttons by their words: "L2 button + ...". Where the pictures are those of an Xbox controller, the
++// words are too: LB, LT, RB and RT. The texts of a level lie in memory as plain strings, in the language that was chosen, with a table of pointers
++// behind an object that the game makes for each level. These are the 18 texts that name the buttons, by their numbers in the game's own list.
++void name_buttons() {
++    constexpr std::uint32_t kObject = 0x005CB56Cu, kLabels = 0x0057C198u, kTexts = 321u, kLongest = 300u;
++    static constexpr std::uint8_t kPhrases[] = {213, 214, 215, 216, 217, 221, 222, 224, 225, 226, 227, 228, 229, 230, 232, 233, 234, 235};
++    const std::uint32_t object = ld32(kObject);
++    if (!object || object > kRamSize - 0x28u || ld32(object + 0x24u) != kLabels || ld32(object + 0x20u) != kTexts) return;
++    const std::uint32_t table = ld32(object + 0x1Cu);
++    if (table > kRamSize - 4u * kTexts) return;
++    const bool xbox = g_xbox_buttons_shown.load(std::memory_order_relaxed);
++    const char *const from = xbox ? "12" : "BT", *const to = xbox ? "BT" : "12";
++    const auto in_word = [](std::uint8_t c) { return (c >= '0' && c <= '9') || ((c | 0x20) >= 'a' && (c | 0x20) <= 'z'); };
++    for (const std::uint8_t phrase : kPhrases) {
++        const std::uint32_t text = ld32(table + 4u * (phrase - 1u));
++        if (!text || text > kRamSize - kLongest - 2u) continue;
++        std::uint8_t before = ' ', c;
++        for (std::uint32_t at = text; at < text + kLongest && (c = ld8(at)) != 0; before = c, ++at) {
++            if ((c != 'L' && c != 'R') || in_word(before)) continue;
++            const std::uint8_t second = ld8(at + 1u);
++            if ((second == from[0] || second == from[1]) && !in_word(ld8(at + 2u))) st8(at + 1u, static_cast<std::uint8_t>(second == from[0] ? to[0] : to[1]));
++        }
++    }
++}
++
+ // Spartan: Total Warrior: the mouse turns the camera that follows the hero (ps2::turn_camera). The right stick does it through a dead zone, at 93 degrees a
+ // second at most. But the place of this camera is all that the game remembers of its angle: in each step it reads from there how the camera stands to the
+ // hero, adds what the stick says, and looks for walls. So the place is moved here, round the hero. Up and down, the stick goes along a line from near and
+@@ -462,7 +488,7 @@ void apply_patches(bool boot) {
+         std::fprintf(stderr, "[rate] frame %llu: %.0f pictures a second\n", static_cast<unsigned long long>(g_frames), field_rate());
+     }
+     use_double_rate();
+-    if (!g_other_program) keep_step_length(), take_turn();
++    if (!g_other_program) keep_step_length(), name_buttons(), take_turn();
+     const int wide = snapshot::speculating() ? -1 : g_wide_request.exchange(-1);
+     if (wide >= 0 && (wide != 0) != g_options.widescreen) {
+         g_options.widescreen = wide != 0;
+@@ -894,6 +920,9 @@ void set_tex_pack_loaded(bool loaded) { g_tex_pack_loaded.store(loaded, std::mem
+ bool tex_pack_loaded() { return g_tex_pack_loaded.load(std::memory_order_relaxed); }
+ void set_tex_pack_on(bool on) { g_tex_pack_on.store(on, std::memory_order_relaxed); }
+ bool tex_pack_on() { return g_tex_pack_on.load(std::memory_order_relaxed); }
++void set_xbox_buttons(bool on) { g_xbox_buttons.store(on, std::memory_order_relaxed); }
++bool xbox_buttons() { return g_xbox_buttons.load(std::memory_order_relaxed); }
++void set_xbox_buttons_shown(bool shown) { g_xbox_buttons_shown.store(shown, std::memory_order_relaxed); }
+ 
+ namespace {
+ 

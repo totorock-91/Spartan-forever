@@ -5,7 +5,7 @@ body:
     attributes:
       value: |
         English or French, as you like. / En français ou en anglais, comme vous voulez.
-        **Never attach the disc image, the textures or a program you built.** / **N'envoyez jamais l'image du disque, les textures ou un programme que vous avez construit.**
+        **Never attach the disc image, the textures, a program you built, or a `.state` or `.ps2` file.** / **N'envoyez jamais l'image du disque, les textures, un programme que vous avez construit, ni un fichier `.state` ou `.ps2`.**
   - type: textarea
     id: quoi
     attributes:

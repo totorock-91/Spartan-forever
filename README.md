@@ -32,7 +32,8 @@
 - **Up to 8 times the resolution** (4096 × 3584), and every line of the picture. The game draws 448 lines, then shrinks them to 224 for the televisions of 2005. Here you see what it drew.
 - **Real 16:9:** you see more at the sides. Menus and text keep their shape, and the display of the game moves to the corners.
 - **Textures four times larger:** all 472 pictures of the disc, enlarged on your computer by a Real-ESRGAN model.
-- **The right buttons:** Xbox or PlayStation, chosen from your controller, in the pictures and in the game's texts.
+- **PlayStation or Xbox buttons**, in the pictures and in the game's texts, for the controller in your hands. Take another one, and they change while you play.
+- **A real mouse camera:** the camera turns as far as the mouse moves, up and down too, without the speed limit of the stick.
 - **Quick saves, fast forward, sharpening, a frame rate counter, keys you can change**, and a memory card that PCSX2 reads too.
 
 <p align="center"><img src="docs/images/lines.png" alt="The same drawing three times: blurred and jagged, jagged, and smooth" width="100%"></p>
@@ -40,11 +41,11 @@
 
 ## How it compares
 
-Other people are bringing this game to computers too. This is how the projects stood on 1 January 2027, from what their own pages say:
+Other people are bringing this game to computers too. This is how the projects stood on 2 January 2027, from what their own pages say:
 
 | | **Spartan-forever** | [Mac port](https://github.com/ze-castro/spartan-total-warrior-recomp) | [SpartanRecomp-Win](https://github.com/Andr995/SpartanRecomp-Win-) | [phalanx](https://github.com/CaduGimenes/phalanx) | [Total Spartan 2](https://github.com/iiFoox/Total-Spartan-2-Remaster) |
 |---|---|---|---|---|---|
-| Version | 2.0.0 | 1.1.0 | 1.0.3 | 2.0.0 | 23 November 2026 |
+| Version | 2.1.0 | 1.1.0 | 1.0.3 | 2.0.0 | 23 November 2026 |
 | Disc | PlayStation 2, Europe | Xbox, Europe | Xbox, Europe | Xbox, Europe | PlayStation 2, USA |
 | Runs on | **Linux and Windows** | Mac | Windows | Linux, Windows in progress | Windows |
 | Missions tried | **all 14** ¹ | 1 of 14 | 1, and a second loads | not played yet | not said |
@@ -76,7 +77,7 @@ Other people are bringing this game to computers too. This is how the projects s
 
 Double-click **`setup.cmd`**. It fetches the build tools (343 MB, kept in a folder that you can delete), builds the game in 5 to 10 minutes, and offers the textures and a shortcut. Then play with `Spartan-PC\Spartan.exe`.
 
-Windows may warn about a file from the Internet: choose *More info*, then *Run anyway*.
+Windows may warn about a file from the Internet: choose *More info*, then *Run anyway*. If *Smart App Control* is on (some Windows 11 computers), it can block the game, because the game is made on your computer and Windows does not know it. The setup tells you first.
 
 ### Linux
 
@@ -94,29 +95,35 @@ For Steam, add `Spartan.exe` or `Spartan.sh` as a non-Steam game; the option `--
 
 ## Controls
 
-A controller works as soon as it is plugged in. Keys are named after a QWERTY keyboard, and you can change them in the F1 menu:
+A controller works as soon as it is plugged in, or connected over Bluetooth, and vibrates if you switch that on in the game's options. If you have two, the one you press plays. Keys are named after a QWERTY keyboard, and you can change them in the F1 menu:
 
-| PlayStation 2 | Xbox | Keyboard and mouse |
-|---|---|---|
-| Left stick, right stick | same | W A S D, I J K L |
-| D-pad | same | arrow keys |
-| Cross, Circle | A, B | Space or Enter, E |
-| Square, Triangle | X, Y | left click, right click |
-| L1, R1 | LB, RB | left Shift, F |
-| L2, R2 | LT, RT | Q, R |
-| L3, R3 | press the left, right stick | X, C |
-| Start, Select | Menu, View | Esc, Tab |
+| | PlayStation | Xbox | Keyboard and mouse |
+|---|---|---|---|
+| Walk, run | left stick | left stick | W A S D |
+| Camera | right stick | right stick | mouse, or I J K L |
+| Strike ahead, confirm | Cross | A | left click, or Enter |
+| Strike all round | Circle | B | right click |
+| Jump, back | Triangle | Y | Space |
+| Use, finish off a man who is down | Square | X | E |
+| Shield, while held | L2 | LT | left Shift |
+| Bow, while held | L1 | LB | Q |
+| Power, while held | R2 | RT | F |
+| Rage, while held | R1 | RB | R |
+| Weapons, menus | D-pad | D-pad | 1 2 3 4, or arrow keys |
+| Pause | Options (Start) | Menu | Esc |
+
+With the shield, the bow, the power or the rage held, the two strikes do something else, and a jump with the shield is a roll. The pause menu has the whole list. With the bow in hand, the right stick or the mouse goes to the next target.
 
 <img src="docs/images/menu.png" alt="The F1 menu, with the resolution, 16:9 and 120 pictures a second" width="340" align="right">
 
-- **F1**, or Select and then Start, opens the menu. The choices are kept.
+- **F1**, or Select (Share, View) and then Start, opens the menu. The choices are kept.
 - **F2** changes the look of the picture: soft, crisp or sharp.
 - **F3** shows the frame rate.
 - **F5** and **F8** save and load at once, anywhere.
 - **F11** switches to full screen.
 - Hold **T** to go up to four times faster.
 
-At the start, choose the language, then the 60 Hz mode if your screen runs at 60 Hz or more. 16:9 and 120 pictures a second are in the F1 menu.
+At the start, choose the language, then the 60 Hz mode if your screen runs at 60 Hz or more. 120 pictures a second are in the F1 menu, and so is 4:3.
 
 The first time you save, the game offers to format the new memory card, then asks if you are sure. Answer *Yes* each time: *No* is selected at first.
 
@@ -126,12 +133,13 @@ If the game is too slow, lower the resolution in the F1 menu. With 120 pictures 
 
 ## What was checked
 
-Last checked on 1 January 2027, with version 2.0.0:
+Last checked on 2 January 2027, with version 2.1.0:
 
 | | |
 |---|---|
 | Missions and arenas | All 14 missions and all 6 arenas start. Each ran for two and a half minutes with a program pressing buttons at random, then again at 120 pictures a second: no crash, no missing code, and the pictures look right, a boss fight included |
-| Played by hand | Only the first mission, several times, on Linux with an Xbox controller, at full speed |
+| Played by hand | Only the first mission, several times, on Linux with an Xbox controller, at full speed, with earlier versions |
+| Controllers, mouse | The buttons were looked at in the real game, in English and in French, and checked in the memory of all 20 levels. Changing controllers was tried with an imitated DualSense, DualShock 4 and Xbox controller. Nobody has held a real PlayStation controller yet. The mouse camera was tried in an arena, in the pause and with the bow |
 | 120 pictures a second | The hero runs the same 31 metres in the same time as at 60, to within 8 centimetres. Blows, sword trails, sound, vibration, blood, healing orbs, gauges and menus keep their speed too. It is no harder: a hero who stands still in an arena took 267 blows at 120 and 262 at 60, in 32 tries each |
 | Saving | The game formats a new memory card, saves, and finds its data again after a restart. Tried by a program, not yet in a real playthrough |
 | Linux | Played on Bazzite (Fedora 45) with an AMD graphics card. An earlier version also started and drew its menus on fresh copies of Ubuntu 24.04 and 26.04, Debian 13, Arch and Fedora 44 |
@@ -150,14 +158,14 @@ flowchart LR
   A --> D["472 pictures<br>enlarged ×4"]
   B --> E["Compiler"]
   C --> E
-  P["8 patches<br>16:9, 120 pictures, whole picture…"] --> E
+  P["11 patches<br>16:9, 120 pictures, mouse, buttons…"] --> E
   E --> F(["The game"])
   D --> F
 ```
 
 1. [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp) translates the game's program to C++, at a fixed revision. `entries.txt` lists the functions that it cannot find by itself.
 2. `programmes-vu.py` reads the game's 46 small graphics programs from your disc, so that they are translated too. Without them, the game is too slow.
-3. Eight patches in [`corrections`](Spartan-PC/outils/corrections) fix or add what this game needs. The [manual](Spartan-PC/README.md#the-patches) says what each one does.
+3. Eleven patches in [`corrections`](Spartan-PC/outils/corrections) fix or add what this game needs. The [manual](Spartan-PC/README.md#the-patches) says what each one does.
 4. The texture tools read the disc's archives, enlarge each picture, and write a texture pack with PCSX2's file names.
 
 **How the 120 pictures a second work:** the game takes one step per picture and never skips one, so showing more pictures would make it run faster. Seven numbers in its memory say how long a step is. The patch halves them, doubles the rate of the console's screen, and gives the emulated processor twice the time. Many small things count in steps instead: effects, vibration, gauges, menus, the delay before reinforcements. For those, 112 of the game's instructions are translated [in two versions](Spartan-PC/outils/pas-de-temps.pnach), and the program picks one each time. At 60, the game runs its own.

@@ -89,7 +89,7 @@ def test_autre_edition_refusee_avant_tout_telechargement(tmp_path):
 
 @pytest.fixture
 def jeu(tmp_path):
-    """le dossier du jeu chez le joueur, avec sa sauvegarde et sa copie du disque aux touches Xbox"""
+    """le dossier du jeu chez le joueur, avec sa sauvegarde"""
     ici = tmp_path / "l'ete & moi" / 'Spartan PC'
     for d in ('outils', 'partie', 'textures', 'boutons-xbox'):
         (ici / d).mkdir(parents=True)
@@ -97,7 +97,6 @@ def jeu(tmp_path):
         shutil.copy(os.path.join(JEU, f), ici)
     shutil.copy(os.path.join(OUTILS, 'installer.ps1'), ici / 'outils')
     (ici / 'partie' / 'spartan.ps2').write_text('ma partie')
-    (ici / 'boutons-xbox' / 'jeu.iso').write_text('xbox')
     return ici
 
 
@@ -140,7 +139,7 @@ def test_ancienne_version_gardee(jeu, installe):
 
 @windows
 def test_textures_mises_en_place(jeu, installe):
-    """les textures du joueur restent ; les boutons arrivent même si la copie du disque est déjà dans leur dossier"""
+    """les textures du joueur restent ; les boutons arrivent même si leur dossier est déjà là"""
     travail = jeu.parent.parent / 'travail'
     for nom in ('textures', 'png', 'boutons-xbox'):
         (travail / nom).mkdir(parents=True)
@@ -149,9 +148,24 @@ def test_textures_mises_en_place(jeu, installe):
     r = installe('un')
     assert r.returncode == 0 and 'textures-png : mis en place' in r.stdout and 'boutons-xbox : copi' in r.stdout, r.stdout + r.stderr
     assert (jeu / 'textures' / 'a.dds').read_text() == 'ma retouche' and (jeu / 'textures-png' / 'a.dds').read_text() == 'png neuf'
-    assert (jeu / 'boutons-xbox' / 'a.dds').read_text() == 'boutons-xbox neuf' and (jeu / 'boutons-xbox' / 'jeu.iso').read_text() == 'xbox'
+    assert (jeu / 'boutons-xbox' / 'a.dds').read_text() == 'boutons-xbox neuf'
     shutil.rmtree(jeu / 'textures')
     assert 'textures : mis en place' in installe('un').stdout and (jeu / 'textures' / 'a.dds').read_text() == 'textures neuf'
+
+
+@windows
+def test_restes_de_la_2_0_0(jeu, installe):
+    """son lanceur posait les boutons Xbox dans textures, et gardait une copie du disque : sans ménage, la manette PlayStation aurait des boutons Xbox"""
+    for f in ('boutons-xbox/a.dds', 'textures/a.dds', 'boutons-xbox/b.dds'):
+        (jeu / f).write_text('bouton')
+    (jeu / 'textures' / 'b.dds').write_text('ma retouche')
+    for f in ('Jeu (touches Xbox).iso', 'Seul (touches Xbox).iso'):
+        (jeu / 'boutons-xbox' / f).write_text('copie')
+    (jeu.parent / 'Jeu.iso').write_text('disque')
+    r = installe('un')
+    assert r.returncode == 0 and r.stdout.count('elle ne sert plus') == 1, r.stdout + r.stderr
+    assert [f.name for f in (jeu / 'textures').iterdir()] == ['b.dds']
+    assert sorted(f.name for f in (jeu / 'boutons-xbox').iterdir()) == ['Seul (touches Xbox).iso', 'a.dds', 'b.dds']    # sans son original, une copie reste
 
 
 @windows
