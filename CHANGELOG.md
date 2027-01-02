@@ -1,10 +1,11 @@
 # Changelog
 
-## Next version
+## 2.2.0 (2 January 2027)
 
-- **RecompLauncher support.** [RecompLauncher](https://recomplauncher.com) can build the game from your disc image, start it, show its main settings and back up your memory card. What it makes is in `recompdata`, in the game's folder.
+- **Linux in one file.** The new AppImage asks for your disc image, builds the game in a few minutes and starts it. Nothing to install, nothing to download, no container: the compiler and the texture tools are inside. It runs on systems from 2022 or later, such as Ubuntu 22.04 and Debian 12.
+- **RecompLauncher support**, on Linux and Windows. [RecompLauncher](https://recomplauncher.com) can build the game from your disc image, start it, show its main settings and back up your memory card. What it makes is in `recompdata`, in the game's folder.
 - `Spartan.sh` and `Spartan.cmd` take a disc image from anywhere with `--disc "<image>.iso"`.
-- The archive's name now says which systems it is for: `Spartan-forever-<version>-windows-linux-x64.zip`.
+- The Windows archive is now called `Spartan-forever-<version>-windows-x64.zip`. GitHub makes the files of each version from this repository.
 - On Linux, textures whose copy was interrupted no longer pass for a complete pack.
 
 ## 2.1.0 (2 January 2027)

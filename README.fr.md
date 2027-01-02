@@ -49,7 +49,7 @@ D'autres personnes portent aussi ce jeu sur ordinateur. Voici où en étaient le
 
 | | **Spartan-forever** | [Port Mac](https://github.com/ze-castro/spartan-total-warrior-recomp) | [SpartanRecomp-Win](https://github.com/Andr995/SpartanRecomp-Win-) | [phalanx](https://github.com/CaduGimenes/phalanx) | [Total Spartan 2](https://github.com/iiFoox/Total-Spartan-2-Remaster) |
 |---|---|---|---|---|---|
-| Version | 2.1.0 | 1.1.0 | 1.0.3 | 2.0.0 | 23 novembre 2026 |
+| Version | 2.2.0 | 1.1.0 | 1.0.3 | 2.0.0 | 23 novembre 2026 |
 | Disque | PlayStation 2, Europe | Xbox, Europe | Xbox, Europe | Xbox, Europe | PlayStation 2, États-Unis |
 | Marche sur | **Linux et Windows** | Mac | Windows | Linux, Windows en cours | Windows |
 | Missions essayées | **les 14** ¹ | 1 sur 14 | 1, et une deuxième se charge | pas encore joué | non précisé |
@@ -60,7 +60,7 @@ D'autres personnes portent aussi ce jeu sur ordinateur. Voici où en étaient le
 | Textures agrandies | **faites depuis votre disque** | non | non | non | avec un pack à trouver soi-même |
 | Sauvegardes rapides | **oui** | non | non | non | **oui** |
 | Fenêtre de réglages avant le jeu | non, un menu dans le jeu (F1) | **oui** | **oui** | **oui** | **oui** |
-| Programme prêt à télécharger | non, un script le construit | **oui** | **oui** | **oui** | non |
+| Programme prêt à télécharger | un fichier sous Linux, un script sous Windows : les deux construisent le jeu depuis votre disque | **oui** | **oui** | **oui** | non |
 | Deux joueurs | non | non | non | **à l'essai** | non |
 
 ¹ Par un programme qui appuie au hasard sur les boutons, deux minutes et demie dans chacune. Personne n'a encore joué cette version en entier : voir [ce qui est vérifié](#ce-qui-est-vérifié).
@@ -73,33 +73,31 @@ D'autres personnes portent aussi ce jeu sur ordinateur. Voici où en étaient le
 
 - **L'image du disque** : SLES-53393, vendu en Europe et en Australie, en français, anglais, allemand, espagnol et italien, dans un fichier `.iso`. Une bonne copie fait 2 199 420 928 octets, et son MD5 est `491931ef831f87bb22cceef3aca14871`. Les autres éditions ne marchent pas.
 - **Un processeur qui connaît l'AVX2** : Intel Core depuis 2013 environ, ou AMD Ryzen. Et une carte graphique avec Vulkan (Linux) ou Direct3D 11 (Windows).
-- **5 Go libres**, 8 avec les textures.
-
-[Téléchargez la dernière version](https://github.com/totorock-91/Spartan-forever/releases/latest) et extrayez-la, ou clonez ce dépôt. Mettez votre fichier `.iso` dans son dossier. Ensuite :
+- **De la place** : 5 Go sous Windows, 2 Go sous Linux, et 3 Go de plus pour les textures.
 
 ### Windows 10 ou 11
 
-Double-cliquez sur **`setup.cmd`**. Il va chercher les outils de construction (343 Mo, dans un dossier que vous pourrez supprimer), construit le jeu en 5 à 10 minutes, puis propose les textures et un raccourci. Jouez ensuite avec `Spartan-PC\Spartan.exe`.
+[Téléchargez la dernière version](https://github.com/totorock-91/Spartan-forever/releases/latest), le fichier qui finit par `windows-x64.zip`, et extrayez-la. Mettez votre fichier `.iso` dans son dossier, puis double-cliquez sur **`setup.cmd`**. Il va chercher les outils de construction (343 Mo, dans un dossier que vous pourrez supprimer), construit le jeu en 5 à 10 minutes, puis propose les textures et un raccourci. Jouez ensuite avec `Spartan-PC\Spartan.exe`.
 
 Windows peut se méfier d'un fichier venu d'Internet : choisissez « Informations complémentaires », puis « Exécuter quand même ». Si le « Contrôle intelligent des applications » est activé (sur certains PC sous Windows 11), il peut bloquer le jeu : fabriqué sur votre ordinateur, Windows ne le connaît pas. L'installation vous prévient avant de commencer.
 
 ### Linux
 
-```sh
-bash setup.sh
-```
+[Téléchargez la dernière version](https://github.com/totorock-91/Spartan-forever/releases/latest), le fichier qui finit par `.AppImage`. Rendez-le exécutable (dans ses propriétés, ou avec `chmod +x`) et ouvrez-le. Choisissez votre fichier `.iso`, puis « Construire et jouer » : le jeu est prêt en 2 à 5 minutes, et s'ouvre directement les fois suivantes.
 
-Il construit le jeu dans un conteneur, en 5 à 10 minutes, met « Spartan-forever » dans le menu des applications et propose les textures. Il faut `podman`, `git`, `python3` et `curl`, et un système de 2024 ou plus récent : Ubuntu 24.04, Debian 13, Fedora 40, Arch, Bazzite. Pour jouer, il faut SDL2 et shaderc : `sudo apt install libsdl2-2.0-0 libshaderc1`, `sudo dnf install SDL2 libshaderc` ou `sudo pacman -S sdl2-compat shaderc`. Bazzite a déjà tout.
+Rien à installer, rien à télécharger : le compilateur et les outils des textures sont dedans. Il faut un système de 2022 ou plus récent : Ubuntu 22.04, Debian 12, Fedora, Arch, Bazzite. Ce qu'il fait est dans `~/.local/share/spartan-forever`. S'il ne s'ouvre pas, il manque FUSE : lancez-le avec `--appimage-extract-and-run`.
+
+Pour construire plutôt depuis ce dépôt, lancez `bash setup.sh` : il fait les deux programmes dans un conteneur, en 5 à 10 minutes. Il faut `podman`, `git`, `python3`, `curl`, 5 Go et un système de 2024 ou plus récent. Pour jouer, il faut alors SDL2 et shaderc : `sudo apt install libsdl2-2.0-0 libshaderc1`, `sudo dnf install SDL2 libshaderc` ou `sudo pacman -S sdl2-compat shaderc`. Bazzite a déjà tout.
 
 ### Avec RecompLauncher
 
-[RecompLauncher](https://recomplauncher.com) peut faire tout cela depuis sa fenêtre, sur les deux systèmes : choisissez votre `.iso`, cochez les textures si vous les voulez, puis appuyez sur Play. Les principaux réglages sont sur la page du jeu, et il garde des copies de votre carte mémoire. Sous Linux, installez d'abord les mêmes programmes que ci-dessus, et prenez sa version AppImage ou `.deb` : sa version Flatpak ne peut pas lancer `podman`. Ce qu'il construit et vos sauvegardes sont dans le dossier `recompdata` du dossier du jeu.
+[RecompLauncher](https://recomplauncher.com) peut faire tout cela depuis sa fenêtre, sur les deux systèmes : choisissez votre `.iso`, cochez les textures si vous les voulez, puis appuyez sur Play. Les principaux réglages sont sur la page du jeu, et il garde des copies de votre carte mémoire. Ce qu'il construit et vos sauvegardes sont dans le dossier `recompdata` du dossier du jeu.
 
 ### Ensuite
 
-Les textures prennent une demi-heure sur un processeur rapide, davantage sur un portable. Elles ne se servent pas de la carte graphique, et vous pouvez jouer en attendant. Pour mettre à jour, extrayez la nouvelle version par-dessus l'ancien dossier, ou faites `git pull`, puis relancez `setup` : vos sauvegardes, vos réglages et vos textures restent.
+Les textures prennent une demi-heure sur un processeur rapide, davantage sur un portable. Elles ne se servent pas de la carte graphique, et vous pouvez jouer en attendant. Pour mettre à jour sous Linux, ouvrez la nouvelle AppImage à la place de l'ancienne. Sous Windows, extrayez la nouvelle version par-dessus l'ancien dossier, puis relancez `setup`. Vos sauvegardes, vos réglages et vos textures restent.
 
-Pour Steam, ajoutez `Spartan.exe` ou `Spartan.sh` comme jeu non-Steam ; l'option `--fullscreen` démarre en plein écran. Le reste est dans le [mode d'emploi](Spartan-PC/LISEZMOI.md) : tous les réglages, les sauvegardes, chaque étape à la main.
+Pour Steam, ajoutez l'AppImage ou `Spartan.exe` comme jeu non-Steam ; l'option `--fullscreen` démarre en plein écran. Le reste est dans le [mode d'emploi](Spartan-PC/LISEZMOI.md) : tous les réglages, les sauvegardes, chaque étape à la main.
 
 ## Commandes
 
@@ -152,7 +150,8 @@ Dernier contrôle le 2 janvier 2027, avec la version 2.1.0 :
 | Sauvegarde | Le jeu formate une carte mémoire neuve, sauvegarde, et retrouve ses données après un redémarrage. Essayé par un programme, pas encore dans une vraie partie |
 | Linux | Joué sur Bazzite (Fedora 45) avec une carte graphique AMD. Une version précédente a aussi démarré et affiché ses menus sur des copies neuves d'Ubuntu 24.04 et 26.04, de Debian 13, d'Arch et de Fedora 44 |
 | Windows | GitHub construit chaque version sous Windows et vérifie les images d'un petit jeu inventé, dessiné de la même façon que celui-ci. Sous Linux, avec Wine, le programme Windows calcule exactement ce que calcule le programme Linux. Le vrai jeu a été construit sur un portable Windows 10, où une version précédente a rejoué des parties enregistrées dans une fenêtre cachée. Il n'y a pas encore été joué à la main |
-| RecompLauncher | Sous Linux, un script a lancé son étape d'installation et son bouton Play comme son guide les décrit : le vrai jeu a été construit et lancé, même après une installation arrêtée en route. Pas encore essayé dans le lanceur lui-même. Sous Windows, seuls les scripts l'ont été, avec une fausse construction |
+| AppImage | Elle a construit et lancé le vrai jeu sous Bazzite. Avec un petit jeu inventé, et sans réseau, elle a fait de même sur des copies nues d'Ubuntu 22.04, de Debian 12, d'Arch et de Fedora 45, et dans un Flatpak. GitHub la fait pour chaque version, et contrôle ses images |
+| RecompLauncher | Un script a lancé l'étape d'installation et le bouton Play de l'AppImage comme son guide les décrit, même après une installation arrêtée en route. GitHub lance de même les scripts de Windows, avec une fausse construction. Pas encore essayé dans le lanceur lui-même |
 | Vitesse | En ×8 avec les textures, sur un Ryzen 7 5800X et une Radeon RX 9070 XT : 120 images par seconde dans la plus grosse bataille de la première mission. Chacune demande 5 ms, sur les 8,3 disponibles. Sur un portable à puce graphique intégrée (Ryzen 5 5500U), une version précédente dessinait une image de la première mission en 8 ms en ×2, et en 14 ms en ×4. Une image à 60 par seconde laisse 16,7 ms |
 | Pas essayé | Les cartes graphiques NVIDIA et Intel, Windows 11, le Steam Deck et le mode Jeu de Steam |
 
@@ -183,11 +182,11 @@ flowchart LR
 
 ```sh
 uvx ruff check
-shellcheck -x setup.sh Spartan-PC/Spartan.sh Spartan-PC/outils/*.sh .github/archive.sh
+shellcheck -x setup.sh Spartan-PC/Spartan.sh Spartan-PC/outils/*.sh .github/archive.sh appimage/AppRun appimage/*.sh
 uv run --no-project -p 3.13 --with-requirements Spartan-PC/outils/textures/requirements.txt --with pytest pytest
 ```
 
-Les tests se servent de fausses données. `SPARTAN_ISO=<image du disque>` ajoute ceux qui lisent le vrai disque, `KIT=<dossier>` ceux qui téléchargent le traducteur, et `CONSTRUCTION=<dossier>` la vraie construction, avec un minuscule jeu inventé. Sous Windows, `CXX=<compilateur>` ajoute ceux de `Spartan.exe`, et `PC_NEUF=1` celui qui télécharge tous les outils des textures. GitHub les lance sous Linux et sous Windows, vraie construction comprise, sans jamais avoir le disque.
+Les tests se servent de fausses données. `SPARTAN_ISO=<image du disque>` ajoute ceux qui lisent le vrai disque, `KIT=<dossier>` ceux qui téléchargent le traducteur, `CONSTRUCTION=<dossier>` la vraie construction, avec un minuscule jeu inventé, et `APPIMAGE_ESSAI=<fichier>` la même par une AppImage, que fait `appimage/construire.sh`. Sous Windows, `CXX=<compilateur>` ajoute ceux de `Spartan.exe`, et `PC_NEUF=1` celui qui télécharge tous les outils des textures. GitHub les lance sous Linux et sous Windows, vraie construction comprise, sans jamais avoir le disque.
 
 `tests/missions.py` demande votre disque : il joue tout seul les 14 missions et les 6 arènes en quelques minutes, et garde des images à regarder.
 

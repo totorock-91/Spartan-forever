@@ -49,7 +49,7 @@ Other people are bringing this game to computers too. This is how the projects s
 
 | | **Spartan-forever** | [Mac port](https://github.com/ze-castro/spartan-total-warrior-recomp) | [SpartanRecomp-Win](https://github.com/Andr995/SpartanRecomp-Win-) | [phalanx](https://github.com/CaduGimenes/phalanx) | [Total Spartan 2](https://github.com/iiFoox/Total-Spartan-2-Remaster) |
 |---|---|---|---|---|---|
-| Version | 2.1.0 | 1.1.0 | 1.0.3 | 2.0.0 | 23 November 2026 |
+| Version | 2.2.0 | 1.1.0 | 1.0.3 | 2.0.0 | 23 November 2026 |
 | Disc | PlayStation 2, Europe | Xbox, Europe | Xbox, Europe | Xbox, Europe | PlayStation 2, USA |
 | Runs on | **Linux and Windows** | Mac | Windows | Linux, Windows in progress | Windows |
 | Missions tried | **all 14** ¹ | 1 of 14 | 1, and a second loads | not played yet | not said |
@@ -60,7 +60,7 @@ Other people are bringing this game to computers too. This is how the projects s
 | Larger textures | **made from your disc** | no | no | no | with a pack you find yourself |
 | Quick saves | **yes** | no | no | no | **yes** |
 | Settings window before the game | no, a menu in the game (F1) | **yes** | **yes** | **yes** | **yes** |
-| Ready-made download | no, one script builds it | **yes** | **yes** | **yes** | no |
+| Ready-made download | one file on Linux, one script on Windows: both build the game from your disc | **yes** | **yes** | **yes** | no |
 | Two players | no | no | no | **being tried** | no |
 
 ¹ By a program that presses buttons at random for two and a half minutes in each. Nobody has played this version through yet: see [what was checked](#what-was-checked).
@@ -73,33 +73,31 @@ Other people are bringing this game to computers too. This is how the projects s
 
 - **The disc image:** SLES-53393, sold in Europe and Australia, in English, French, German, Spanish and Italian, as an `.iso` file. A good copy is 2,199,420,928 bytes long and its MD5 is `491931ef831f87bb22cceef3aca14871`. Other editions do not work.
 - **A processor with AVX2:** Intel Core since about 2013, or AMD Ryzen. And a graphics card with Vulkan (Linux) or Direct3D 11 (Windows).
-- **5 GB of free space**, 8 with the textures.
-
-[Download the latest version](https://github.com/totorock-91/Spartan-forever/releases/latest) and extract it, or clone this repository. Put your `.iso` file in its folder. Then:
+- **Free space:** 5 GB on Windows, 2 GB on Linux, and 3 GB more for the textures.
 
 ### Windows 10 or 11
 
-Double-click **`setup.cmd`**. It fetches the build tools (343 MB, kept in a folder that you can delete), builds the game in 5 to 10 minutes, and offers the textures and a shortcut. Then play with `Spartan-PC\Spartan.exe`.
+[Download the latest version](https://github.com/totorock-91/Spartan-forever/releases/latest), the file that ends in `windows-x64.zip`, and extract it. Put your `.iso` file in its folder, then double-click **`setup.cmd`**. It fetches the build tools (343 MB, kept in a folder that you can delete), builds the game in 5 to 10 minutes, and offers the textures and a shortcut. Then play with `Spartan-PC\Spartan.exe`.
 
 Windows may warn about a file from the Internet: choose *More info*, then *Run anyway*. If *Smart App Control* is on (some Windows 11 computers), it can block the game, because the game is made on your computer and Windows does not know it. The setup tells you first.
 
 ### Linux
 
-```sh
-bash setup.sh
-```
+[Download the latest version](https://github.com/totorock-91/Spartan-forever/releases/latest), the file that ends in `.AppImage`. Make it executable (in its properties, or with `chmod +x`) and open it. Choose your `.iso` file, then *Build and play*: the game is ready in 2 to 5 minutes, and the next time it just opens.
 
-It builds the game in a container, in 5 to 10 minutes, puts *Spartan-forever* into your applications menu, and offers the textures. It takes `podman`, `git`, `python3` and `curl`, and a system from 2024 or later: Ubuntu 24.04, Debian 13, Fedora 40, Arch, Bazzite. To play, you need SDL2 and shaderc: `sudo apt install libsdl2-2.0-0 libshaderc1`, `sudo dnf install SDL2 libshaderc` or `sudo pacman -S sdl2-compat shaderc`. Bazzite has all of it.
+There is nothing to install and nothing to download: the compiler and the texture tools are inside. It takes a system from 2022 or later, such as Ubuntu 22.04, Debian 12, Fedora, Arch or Bazzite. What it makes is in `~/.local/share/spartan-forever`. If it does not open, FUSE is missing: start it with `--appimage-extract-and-run`.
+
+To build from this repository instead, run `bash setup.sh`: it builds both programs in a container, in 5 to 10 minutes. It takes `podman`, `git`, `python3`, `curl`, 5 GB and a system from 2024 or later. To play, you then need SDL2 and shaderc: `sudo apt install libsdl2-2.0-0 libshaderc1`, `sudo dnf install SDL2 libshaderc` or `sudo pacman -S sdl2-compat shaderc`. Bazzite has all of it.
 
 ### With RecompLauncher
 
-[RecompLauncher](https://recomplauncher.com) can do all of this from its own window, on both systems: choose your `.iso`, tick the textures if you want them, then press Play. The main settings are on the game's page, and it backs up your memory card. On Linux, install the same programs as above first, and use its AppImage or `.deb`: its Flatpak cannot run `podman`. Everything it builds, and your saves, are in the folder `recompdata` of the game's folder.
+[RecompLauncher](https://recomplauncher.com) can do all of this from its own window, on both systems: choose your `.iso`, tick the textures if you want them, then press Play. The main settings are on the game's page, and it backs up your memory card. Everything it builds, and your saves, are in the folder `recompdata` of the game's folder.
 
 ### Then
 
-The textures take half an hour on a fast processor, more on a laptop. They do not use the graphics card, and you can play meanwhile. To update, extract the new version over the old folder, or `git pull`, and run the setup again: your saves, settings and textures stay.
+The textures take half an hour on a fast processor, more on a laptop. They do not use the graphics card, and you can play meanwhile. To update on Linux, open the new AppImage in place of the old one. On Windows, extract the new version over the old folder and run the setup again. Your saves, settings and textures stay.
 
-For Steam, add `Spartan.exe` or `Spartan.sh` as a non-Steam game; the option `--fullscreen` starts in full screen. The [manual](Spartan-PC/README.md) has the rest: every setting, saves, each step by hand.
+For Steam, add the AppImage or `Spartan.exe` as a non-Steam game; the option `--fullscreen` starts in full screen. The [manual](Spartan-PC/README.md) has the rest: every setting, saves, each step by hand.
 
 ## Controls
 
@@ -152,7 +150,8 @@ Last checked on 2 January 2027, with version 2.1.0:
 | Saving | The game formats a new memory card, saves, and finds its data again after a restart. Tried by a program, not yet in a real playthrough |
 | Linux | Played on Bazzite (Fedora 45) with an AMD graphics card. An earlier version also started and drew its menus on fresh copies of Ubuntu 24.04 and 26.04, Debian 13, Arch and Fedora 44 |
 | Windows | GitHub builds each version on Windows and checks the pictures of a small invented game, drawn in the same way as this one. On Linux, under Wine, the Windows program computes exactly what the Linux one does. The real game was built on a Windows 10 laptop, where an earlier version played recorded sessions back in a hidden window. Not played by hand there yet |
-| RecompLauncher | On Linux, a script ran its setup step and its Play button in the way its guide describes: the real game was built and started, also after a setup stopped halfway. Not tried in the launcher itself yet. On Windows, only the scripts were tried, with a pretend build |
+| AppImage | It built and started the real game on Bazzite. With a small invented game, and no network, it did the same on bare copies of Ubuntu 22.04, Debian 12, Arch and Fedora 45, and inside a Flatpak. GitHub makes it for each version, and checks its pictures |
+| RecompLauncher | A script ran the AppImage's setup step and its Play button in the way its guide describes, also after a setup stopped halfway. GitHub runs the Windows scripts the same way, with a pretend build. Not tried in the launcher itself yet |
 | Speed | At 8× with the textures, on a Ryzen 7 5800X and a Radeon RX 9070 XT: 120 pictures a second in the biggest battle of the first mission. Each takes 5 ms of the 8.3 there are. On a laptop with integrated graphics (Ryzen 5 5500U), an earlier version took 8 ms for a picture of the first mission at 2×, and 14 ms at 4×. 60 pictures a second leave 16.7 ms |
 | Not tried | NVIDIA and Intel graphics, Windows 11, the Steam Deck and Steam's Game Mode |
 
@@ -183,11 +182,11 @@ flowchart LR
 
 ```sh
 uvx ruff check
-shellcheck -x setup.sh Spartan-PC/Spartan.sh Spartan-PC/outils/*.sh .github/archive.sh
+shellcheck -x setup.sh Spartan-PC/Spartan.sh Spartan-PC/outils/*.sh .github/archive.sh appimage/AppRun appimage/*.sh
 uv run --no-project -p 3.13 --with-requirements Spartan-PC/outils/textures/requirements.txt --with pytest pytest
 ```
 
-They use made-up data. `SPARTAN_ISO=<disc image>` adds those that read the real disc, `KIT=<folder>` those that download the translator, and `CONSTRUCTION=<folder>` the real build, with a tiny invented game. On Windows, `CXX=<compiler>` adds those of `Spartan.exe`, and `PC_NEUF=1` one that downloads all the texture tools. GitHub runs them on Linux and on Windows, the real build included. It never has the disc.
+They use made-up data. `SPARTAN_ISO=<disc image>` adds those that read the real disc, `KIT=<folder>` those that download the translator, and `CONSTRUCTION=<folder>` the real build, with a tiny invented game, or `APPIMAGE_ESSAI=<file>` the same by an AppImage, which `appimage/construire.sh` makes. On Windows, `CXX=<compiler>` adds those of `Spartan.exe`, and `PC_NEUF=1` one that downloads all the texture tools. GitHub runs them on Linux and on Windows, the real build included. It never has the disc.
 
 `tests/missions.py` needs your disc: it plays all 14 missions and 6 arenas by itself in a few minutes, and keeps pictures to look at.
 
