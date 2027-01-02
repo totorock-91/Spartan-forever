@@ -19,7 +19,8 @@ def lit(*chemin):
 def test_programmes_dans_l_archive():
     """chacun existe, un par système, et celui de Linux garde son droit d'exécution dans git, donc dans l'archive"""
     for etape in ('prepare', 'start'):
-        cmd, sh = FICHE[etape]['program']
+        appimage, cmd, sh = FICHE[etape]['program']
+        assert appimage.endswith('.AppImage')    # RecompLauncher la reconnaît à cela, sous n'importe quel nom, et lance son AppRun
         assert cmd.endswith('.cmd') and os.path.isfile(os.path.join(RACINE, cmd)) and os.path.isfile(os.path.join(RACINE, sh))
         r = subprocess.run(['git', '-C', RACINE, 'ls-files', '-s', sh], capture_output=True, encoding='utf-8')
         if r.stdout: assert r.stdout.startswith('100755')
@@ -54,16 +55,16 @@ def test_disque_connu():
 
 @pytest.mark.skipif(WINDOWS, reason="l'archive se fait sous Linux")
 def test_archive(tmp_path):
-    """celle d'une version : recomplauncher.json en haut, les scripts exécutables, et un nom qui dit ses deux systèmes"""
+    """celle d'une version : recomplauncher.json en haut, les scripts exécutables, et un nom qui dit son système"""
     if subprocess.run(['git', '-C', RACINE, 'cat-file', '-e', 'HEAD:recomplauncher.json'], capture_output=True).returncode: pytest.skip('pas encore dans git')
     r = subprocess.run([os.path.join(RACINE, '.github', 'archive.sh'), 'HEAD', str(tmp_path)], capture_output=True, encoding='utf-8')
     assert r.returncode == 0, r.stderr
     version = lit('Spartan-PC', 'VERSION').strip()
-    assert sorted(f.name for f in tmp_path.iterdir()) == [f'Spartan-forever-{version}-windows-linux-x64.zip', f'Spartan-forever-{version}-windows-linux-x64.zip.sha256']
+    assert sorted(f.name for f in tmp_path.iterdir()) == [f'Spartan-forever-{version}-windows-x64.zip', f'Spartan-forever-{version}-windows-x64.zip.sha256']
     import zipfile
-    with zipfile.ZipFile(tmp_path / f'Spartan-forever-{version}-windows-linux-x64.zip') as z:
+    with zipfile.ZipFile(tmp_path / f'Spartan-forever-{version}-windows-x64.zip') as z:
         noms = z.namelist()
-        assert {'Spartan-forever/recomplauncher.json', 'Spartan-forever/Spartan-PC/outils/preparer.ps1'} <= set(noms) and not [n for n in noms if '/tests/' in n or '/.github/' in n]
+        assert {'Spartan-forever/recomplauncher.json', 'Spartan-forever/Spartan-PC/outils/preparer.ps1'} <= set(noms) and not [n for n in noms if '/tests/' in n or '/.github/' in n or '/appimage/' in n]
         for sh in ('setup.sh', 'Spartan-PC/Spartan.sh'): assert z.getinfo('Spartan-forever/' + sh).external_attr >> 16 & 0o111
 
 
@@ -121,7 +122,7 @@ def lanceur(tmp_path):
         @staticmethod
         def prepare(*options, **env):
             e = FICHE['prepare']
-            programme = ici / e['program'][0 if WINDOWS else 1]
+            programme = ici / e['program'][1 if WINDOWS else 2]
             mots = [m.replace('{input:game}', str(Lanceur.disque)) for m in e['args']] + list(options)
             Lanceur.donnees.mkdir(exist_ok=True)
             propre = {k: v for k, v in os.environ.items() if k.upper() not in ('NODEFAULTCURRENTDIRECTORYINEXEPATH', 'XDG_DATA_HOME')}

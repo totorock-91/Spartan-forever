@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - name: Scripts bash
-        run: shellcheck -x setup.sh Spartan-PC/Spartan.sh Spartan-PC/outils/*.sh .github/archive.sh
+        run: shellcheck -x setup.sh Spartan-PC/Spartan.sh Spartan-PC/outils/*.sh .github/archive.sh appimage/AppRun appimage/*.sh
       - name: Python
         run: uvx ruff@0.17.8 check
       - name: SDL, pour essayer les touches de départ du programme
