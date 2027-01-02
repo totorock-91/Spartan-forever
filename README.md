@@ -8,6 +8,10 @@
   <a href="LICENSE"><img alt="Licence: GPL 3 or later" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-b3262a"></a>
 </p>
 
+<p align="center">
+  <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+</p>
+
 <p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
 
 <p align="center">
@@ -87,6 +91,10 @@ bash setup.sh
 
 It builds the game in a container, in 5 to 10 minutes, puts *Spartan-forever* into your applications menu, and offers the textures. It takes `podman`, `git`, `python3` and `curl`, and a system from 2024 or later: Ubuntu 24.04, Debian 13, Fedora 40, Arch, Bazzite. To play, you need SDL2 and shaderc: `sudo apt install libsdl2-2.0-0 libshaderc1`, `sudo dnf install SDL2 libshaderc` or `sudo pacman -S sdl2-compat shaderc`. Bazzite has all of it.
 
+### With RecompLauncher
+
+[RecompLauncher](https://recomplauncher.com) can do all of this from its own window, on both systems: choose your `.iso`, tick the textures if you want them, then press Play. The main settings are on the game's page, and it backs up your memory card. On Linux, install the same programs as above first, and use its AppImage or `.deb`: its Flatpak cannot run `podman`. Everything it builds, and your saves, are in the folder `recompdata` of the game's folder.
+
 ### Then
 
 The textures take half an hour on a fast processor, more on a laptop. They do not use the graphics card, and you can play meanwhile. To update, extract the new version over the old folder, or `git pull`, and run the setup again: your saves, settings and textures stay.
@@ -144,6 +152,7 @@ Last checked on 2 January 2027, with version 2.1.0:
 | Saving | The game formats a new memory card, saves, and finds its data again after a restart. Tried by a program, not yet in a real playthrough |
 | Linux | Played on Bazzite (Fedora 45) with an AMD graphics card. An earlier version also started and drew its menus on fresh copies of Ubuntu 24.04 and 26.04, Debian 13, Arch and Fedora 44 |
 | Windows | GitHub builds each version on Windows and checks the pictures of a small invented game, drawn in the same way as this one. On Linux, under Wine, the Windows program computes exactly what the Linux one does. The real game was built on a Windows 10 laptop, where an earlier version played recorded sessions back in a hidden window. Not played by hand there yet |
+| RecompLauncher | On Linux, a script ran its setup step and its Play button in the way its guide describes: the real game was built and started, also after a setup stopped halfway. Not tried in the launcher itself yet. On Windows, only the scripts were tried, with a pretend build |
 | Speed | At 8× with the textures, on a Ryzen 7 5800X and a Radeon RX 9070 XT: 120 pictures a second in the biggest battle of the first mission. Each takes 5 ms of the 8.3 there are. On a laptop with integrated graphics (Ryzen 5 5500U), an earlier version took 8 ms for a picture of the first mission at 2×, and 14 ms at 4×. 60 pictures a second leave 16.7 ms |
 | Not tried | NVIDIA and Intel graphics, Windows 11, the Steam Deck and Steam's Game Mode |
 
@@ -174,7 +183,7 @@ flowchart LR
 
 ```sh
 uvx ruff check
-shellcheck -x setup.sh Spartan-PC/Spartan.sh Spartan-PC/outils/*.sh
+shellcheck -x setup.sh Spartan-PC/Spartan.sh Spartan-PC/outils/*.sh .github/archive.sh
 uv run --no-project -p 3.13 --with-requirements Spartan-PC/outils/textures/requirements.txt --with pytest pytest
 ```
 

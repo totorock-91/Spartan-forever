@@ -25,14 +25,14 @@ def empreinte(texte):
 def test_accents_lisibles_par_powershell():
     """sans la marque UTF-8 au début du fichier, Windows PowerShell 5.1 lit « première » de travers"""
     scripts = glob.glob(os.path.join(OUTILS, '*.ps1'))
-    assert len(scripts) == 4
+    assert len(scripts) == 5
     for f in scripts:
         with open(f, 'rb') as g:
             assert g.read(3) == b'\xef\xbb\xbf', f
 
 
 @windows
-@pytest.mark.parametrize('nom', ['construire.ps1', 'installer.ps1', 'setup.ps1', 'textures.ps1'])
+@pytest.mark.parametrize('nom', ['construire.ps1', 'installer.ps1', 'preparer.ps1', 'setup.ps1', 'textures.ps1'])
 def test_syntaxe(nom):
     code = "$e = $null; [void][Management.Automation.Language.Parser]::ParseFile($env:SCRIPT, [ref]$null, [ref]$e); $e; exit @($e).Count"
     r = subprocess.run([*POWERSHELL, '-Command', code], capture_output=True, encoding='oem', env={**os.environ, 'SCRIPT': os.path.join(OUTILS, nom)})

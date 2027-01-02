@@ -3,8 +3,10 @@ Il faut Internet, 5 Go et dix minutes ou plus : CONSTRUCTION=<dossier de travail
 import os
 import re
 import shutil
+import signal
 import struct
 import subprocess
+import time
 import zlib
 
 import pytest
@@ -236,6 +238,27 @@ def test_120_images(construit, tmp_path, pas):
     lus = [memoire[a] for a in HORLOGE]
     assert all(abs(lu - attendu) <= 4 for lu, attendu in zip(lus, horloge(pas))), [hex(v) for v in lus]    # le dernier chiffre des petits nombres peut changer
     assert memoire[TEMOIN] == pas and memoire[DRAPEAU] & 0xffff == (pas == 120)    # chaque cadence a pris sa version de l'instruction
+
+
+@pytest.mark.skipif(WINDOWS, reason='conteneur de Linux')
+def test_un_conteneur_s_arrete_avec_ce_qui_l_a_lance(construit, tmp_path):
+    """RecompLauncher tue tout le groupe d'un coup quand le joueur annule ; un conteneur n'en fait pas partie"""
+    with open(os.path.join(OUTILS, 'construire.sh'), encoding='utf-8') as f: script = f.read()
+    dans, image = re.search(r'^dans\(\) \{.*?^\}$', script, re.M | re.S)[0], re.search(r'^image=.*$', script, re.M)[0]
+    essai = tmp_path / 'essai.sh'
+    essai.write_text(f't="{tmp_path}"; iso="$t/essai.sh"; coeurs=1; mkdir -p "$t/linux/generated"; export VERROU="$t/verrou"; exec 9> "$VERROU"; flock 9\n{image}\n{dans}\n'
+                     'dans "$t" bash -c "touch /work/parti; sleep 30; touch /work/fini"\n', encoding='utf-8')
+    p = subprocess.Popen(['bash', str(essai)], process_group=0)
+    for _ in range(100):
+        if (tmp_path / 'parti').exists(): break
+        time.sleep(.2)
+    os.killpg(p.pid, signal.SIGKILL)
+    p.wait()
+    for _ in range(50):
+        vivants = subprocess.run(['podman', 'ps', '--filter', f'volume={tmp_path}', '-q'], capture_output=True, encoding='utf-8').stdout
+        if not vivants: break
+        time.sleep(.2)
+    assert (tmp_path / 'parti').exists() and vivants == ''
 
 
 @pytest.mark.skipif(WINDOWS, reason='programme Linux')

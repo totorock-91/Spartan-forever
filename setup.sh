@@ -2,6 +2,7 @@
 # De l'image de votre disque au jeu, d'un seul coup (Linux) : construit le programme, le met en place et dans le menu des applications, puis fait les textures.
 #
 #   ./setup.sh ["<image du disque>.iso"] [--textures | --no-textures] [--work <dossier de travail>] [--yes]
+#   ./setup.sh --prepare --game=<image du disque>.iso [--textures]     pour RecompLauncher : ni question, ni menu, ni textures si on ne les demande pas
 #
 # Sans image donnée, il prend celle du jeu européen rangée ici, dans Spartan-PC/ ou dans le dossier au-dessus ; sinon, il la demande. Relancez-le après une mise
 # à jour : ce qui n'a pas changé n'est pas refait. --yes prend la réponse proposée à chaque question.
@@ -10,16 +11,21 @@ ici="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"; jeu="$ici/Spartan-PC"
 chmod +x "$jeu/Spartan.sh" "$jeu"/outils/*.sh 2> /dev/null || true  # certains extracteurs de ZIP perdent le droit d'exécution
 # shellcheck source=Spartan-PC/outils/langue.sh
 . "$jeu/outils/langue.sh"
-iso=""; travail="$ici/travail"; textures=""; questions=1; [ -t 0 ] || questions=0
+donnees="${RECOMPLAUNCHER_DATA:-$jeu}"  # RecompLauncher a son dossier pour tout ce qui n'est pas dans l'archive, voir Spartan.sh
+iso=""; travail="$ici/travail"; [ "$donnees" = "$jeu" ] || travail="$donnees/cache"
+preparer=0; textures=""; questions=1; [ -t 0 ] || questions=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --textures) textures=1 ;;
     --no-textures) textures=0 ;;
     --work) [ $# -gt 1 ] || { dit "--work demande un dossier." "--work needs a folder." >&2; exit 2; }; travail="$2"; shift ;;
     --yes) questions=0 ;;
-    -*) dit "$(sed -n '2,7p' "$0" | cut -c3-)" "From your disc image to the game in one go (Linux): builds the program, puts it in place and into the applications menu, then makes the textures.
+    --prepare) preparer=1; questions=0 ;;
+    --game=*) iso="${1#--game=}" ;;
+    -*) dit "$(sed -n '2,8p' "$0" | cut -c3-)" "From your disc image to the game in one go (Linux): builds the program, puts it in place and into the applications menu, then makes the textures.
 
   ./setup.sh [\"<disc image>.iso\"] [--textures | --no-textures] [--work <work folder>] [--yes]
+  ./setup.sh --prepare --game=<disc image>.iso [--textures]     for RecompLauncher: no questions, no menu entry, and textures only when asked for
 
 Without an image, it takes the one of the European game that lies here, in Spartan-PC/ or in the folder above; if there is none, it asks. Run it again after an
 update: what has not changed is not made again. --yes takes the suggested answer to every question."
@@ -35,7 +41,7 @@ demande() {  # demande <réponse proposée : o ou n> <en français> <en anglais>
   case "$reponse" in [oOyY]*) return 0 ;; *) return 1 ;; esac
 }
 bon_disque() { LC_ALL=C grep -aqF 'SLES_533.93;1' <(head -c 1048576 "$1" 2> /dev/null); }
-jeu_ouvert() { local p; for p in /proc/[0-9]*/exe; do if [ "$p" -ef "$jeu/linux/ps2run" ]; then return 0; fi; done; return 1; }
+jeu_ouvert() { local p; for p in /proc/[0-9]*/exe; do if [ "$p" -ef "$donnees/linux/ps2run" ]; then return 0; fi; done; return 1; }
 
 echo "Spartan-forever $(cat "$jeu/VERSION")"
 # 1. ce PC peut-il construire le jeu, et le faire tourner ?
@@ -43,6 +49,8 @@ if [ "$(uname -m)" != x86_64 ] || ! grep -qw avx2 /proc/cpuinfo; then
   arret "Ce processeur ne connaît pas l'AVX2 : le jeu ne démarrerait pas. Il faut un Intel Core de 2013 ou plus récent, ou un AMD Ryzen." \
     "This processor does not have AVX2: the game would not start. It takes an Intel Core from 2013 or later, or an AMD Ryzen."
 fi
+# shellcheck source=Spartan-PC/outils/preparer.sh
+if [ "$preparer" = 1 ]; then . "$jeu/outils/preparer.sh"; fi  # il s'arrête là si tout est à jour
 manque=(); for o in podman git python3 curl; do command -v "$o" > /dev/null || manque+=("$o"); done
 if [ ${#manque[@]} -gt 0 ]; then
   # shellcheck disable=SC1091
@@ -72,11 +80,12 @@ fi
 bon_disque "$iso" || arret "« ${iso##*/} » n'est pas l'image du jeu européen (SLES-53393), la seule que ces outils connaissent." \
   "'${iso##*/}' is not an image of the European game (SLES-53393), the only one these tools know."
 iso="$(readlink -f "$iso")"; dit "Disque : $iso" "Disc: $iso"
+if [ "$preparer" = 1 ]; then prepare; exit 0; fi
 # 3. ce qu'il reste à faire, et la place
 mkdir -p "$travail"; travail="$(cd "$travail" && pwd)"
 # un dossier neuf ou vide est à nous : lui seul pourra être effacé à la fin
 [ -n "$(ls -A "$travail")" ] || touch "$travail/.spartan-forever"
-if [ -d "$jeu/textures" ]; then textures=0
+if [ -d "$donnees/textures" ]; then textures=0
 elif [ -z "$textures" ]; then
   if demande o "Faire aussi les textures ×4 et les boutons Xbox ? Une demi-heure de plus sur un PC rapide, sur le processeur seulement. Vous pourrez déjà jouer." \
     "Make the ×4 textures and the Xbox buttons too? Half an hour more on a fast PC, on the processor only. You will be able to play already."; then textures=1; else textures=0; fi
@@ -97,7 +106,7 @@ fi
 dit "Construction du jeu : 5 à 10 minutes la première fois. Le PC reste utilisable." "Building the game: 5 to 10 minutes the first time. You can go on using the PC."
 "$jeu/outils/construire.sh" "$iso" "$travail"
 "$jeu/outils/installer.sh" "$travail"
-"$jeu/outils/lanceur-kde.sh"
+[ "$donnees" != "$jeu" ] || "$jeu/outils/lanceur-kde.sh"  # RecompLauncher fait ses raccourcis lui-même
 # 5. les textures
 if [ "$textures" = 1 ]; then
   dit "Le jeu est prêt : vous pouvez déjà jouer. Les textures sont en route ; interrompues, elles reprennent où elles en étaient." \

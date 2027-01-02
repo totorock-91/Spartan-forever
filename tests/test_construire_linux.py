@@ -12,6 +12,7 @@ pytestmark = pytest.mark.skipif(os.name == 'nt', reason='la construction se fait
 # il fait ce que chaque étape laisse dans les sources, sauf pour la commande qui contient $ECHOUE
 FAUX_PODMAN = '''#!/bin/bash
 [ "$1" = image ] && exit 0
+[ ! -e /proc/$$/fd/9 ] || { echo "le verrou est resté ouvert"; exit 1; }
 tout="$*"    # la commande vient après « nice » : avant, il y a des chemins, où $ECHOUE pourrait se trouver aussi
 if [ -n "$ECHOUE" ]; then case "${tout##* nice -n 15 }" in *"$ECHOUE"*) echo "erreur simulée : disque plein"; exit 125 ;; esac; fi
 for mot in "$@"; do case "$mot" in *:/work) sources="${mot%:/work}" ;; esac; done
@@ -57,7 +58,9 @@ def construit(tmp_path):
     (tmp_path / 'autre.iso').write_bytes(AUTRE_DISQUE)
 
     def lance(echoue='', disque='jeu.iso', **env):
-        r = subprocess.run([str(script), str(tmp_path / disque), str(travail)], capture_output=True, encoding='utf-8',
+        # comme preparer.sh, qui ouvre le verrou avant : podman ne doit pas l'hériter, il le garderait ouvert dans un programme à lui
+        ouvre = ['bash', '-c', 'exec 9> "$VERROU"; "$@"', '-'] if 'VERROU' in env else []
+        r = subprocess.run([*ouvre, str(script), str(tmp_path / disque), str(travail)], capture_output=True, encoding='utf-8',
                            env={**os.environ, 'PATH': f'{faux}:{os.environ["PATH"]}', 'ECHOUE': echoue, **env})
         return r, travail
     return lance
@@ -83,6 +86,15 @@ def test_construction_entiere_apres_un_echec(construit):
     assert 'erreur simulée' not in (travail / '4-windows.log').read_text(encoding='utf-8')    # les journaux repartent de zéro
     assert '--pnach games/spartan/pas-de-temps.pnach' in (travail / '2-linux.log').read_text(encoding='utf-8') and (travail / 'linux/games/spartan/pas-de-temps.pnach').exists()
     assert '-static-libstdc++' in (travail / '2-linux.log').read_text(encoding='utf-8')    # sans cela, le programme ne démarre que sur un Linux aussi récent que le conteneur
+
+
+def test_le_conteneur_surveille_le_verrou(construit, tmp_path):
+    """RecompLauncher tue l'étape d'un coup : sans cela, le conteneur continuait seul, et l'essai suivant écrivait en même temps que lui"""
+    r, travail = construit(VERROU=str(tmp_path / 'verrou'))
+    assert r.returncode == 0, r.stdout + r.stderr
+    journal = (travail / '2-linux.log').read_text(encoding='utf-8')
+    assert f'-v {tmp_path}/verrou:/verrou' in journal and 'flock /verrou' in journal and ' nice -n 15 env LDFLAGS' in journal
+    assert 'verrou' not in (construit()[1] / '2-linux.log').read_text(encoding='utf-8')    # sans RecompLauncher, rien ne change
 
 
 def test_dossier_de_travail_d_un_autre_conteneur(construit):

@@ -124,8 +124,8 @@ Write-Host (Dit "== 3/3 traduction du jeu et compilation (5 minutes sur un Ryzen
   "== 3/3 translation of the game and compilation (5 minutes on a Ryzen 5 5500U), details in $journal")
 # un seul fichier, sans SDL2.dll à côté : le réglage que construire.sh prend dans cmake/win-x86_64-mingw.cmake
 [IO.File]::WriteAllText("$Travail\un-seul-fichier.cmake", "set(PS2_WIN_STATIC ON CACHE BOOL `"Link ps2run.exe fully static`" FORCE)`n")
-# le PATH et les variables : ces outils et Windows, rien d'autre de ce PC, sauf l'autorisation de lancer des scripts que donne construire.cmd (pour installer.ps1)
-& { . "$outils\env.ps1" -Keep PSExecutionPolicyPreference -Quiet }
+# le PATH et les variables : ces outils et Windows, rien d'autre de ce PC, sauf ce qu'il faut à installer.ps1 : l'autorisation de lancer des scripts, que donne construire.cmd, et le dossier de RecompLauncher
+& { . "$outils\env.ps1" -Keep PSExecutionPolicyPreference, RECOMPLAUNCHER_DATA -Quiet }
 $env:LANGUE = $langue  # env.ps1 l'a enlevée aussi
 $env:PS2_JOBS = $coeurs; $env:PS2_AVX2 = '1'; $env:CMAKE_TOOLCHAIN_FILE = "$Travail\un-seul-fichier.cmake".Replace('\', '/'); $env:DISQUE = $Iso.Replace('\', '/')
 [Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal'  # les compilateurs en héritent : le PC reste utilisable

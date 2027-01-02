@@ -6,7 +6,7 @@
 # Les programmes remplacés restent dans ancienne-version/ : pour y revenir, remettez-les à leur place. Les textures et les boutons Xbox
 # ne sont copiés que s'il n'y en a pas encore, pour garder vos retouches. Le dossier partie/ (sauvegardes, réglages) n'est jamais touché.
 set -euo pipefail
-ici="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"; jeu="$(cd "$ici/.." && pwd)"
+ici="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"; jeu="$(cd "${RECOMPLAUNCHER_DATA:-$ici/..}" && pwd)"  # RecompLauncher a son dossier, voir Spartan.sh
 # shellcheck source=Spartan-PC/outils/langue.sh
 . "$ici/langue.sh"
 if [ $# -ne 1 ] || [ ! -d "$1" ]; then
@@ -37,7 +37,8 @@ fi
 for f in "${programmes[@]}" version.txt; do  # chaque fichier est remplacé d'un seul coup : une copie interrompue ne laisse pas un programme à moitié écrit
   mkdir -p "$(dirname "$jeu/$f")"; cp "$neuf/$f" "$jeu/$f.nouveau"; mv -f "$jeu/$f.nouveau" "$jeu/$f"
 done
-pose() { if [ -d "$t/$1" ] && [ ! -e "$jeu/$2" ]; then cp -a "$t/$1" "$jeu/$2"; dit "$2 : copié" "$2: copied"; fi; }  # -a : les noms qui partagent une image restent un seul fichier
+# d'un seul coup aussi : une copie interrompue passerait pour des textures entières
+pose() { if [ -d "$t/$1" ] && [ ! -e "$jeu/$2" ]; then rm -rf "$jeu/$2.nouveau"; cp -a "$t/$1" "$jeu/$2.nouveau"; mv "$jeu/$2.nouveau" "$jeu/$2"; dit "$2 : copié" "$2: copied"; fi; }  # -a : les noms qui partagent une image restent un seul fichier
 pose textures textures; pose png textures-png
 if compgen -G "$t/boutons-xbox/*.dds" > /dev/null && ! compgen -G "$jeu/boutons-xbox/*.dds" > /dev/null; then
   mkdir -p "$jeu/boutons-xbox"; cp "$t"/boutons-xbox/*.dds "$jeu/boutons-xbox/"; dit "boutons-xbox : copié" "boutons-xbox: copied"
@@ -50,4 +51,4 @@ for f in "$jeu"/boutons-xbox/*' (touches Xbox).iso'; do
   original="${f##*/}"; original="${original%' (touches Xbox).iso'}.iso"
   if [ -f "$f" ] && { [ -f "$jeu/$original" ] || [ -f "$jeu/../$original" ]; }; then rm -f "$f"; dit "Copie du disque aux touches Xbox : effacée, elle ne sert plus" "Copy of the disc with the Xbox button names: deleted, it has no use any more"; fi
 done
-"$jeu/Spartan.sh" --version
+"$ici/../Spartan.sh" --version

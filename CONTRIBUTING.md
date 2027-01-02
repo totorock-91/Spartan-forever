@@ -32,4 +32,6 @@ F9 in the game writes a report into `Spartan-PC/partie/reports`. Its `info.txt`,
 - `Spartan-PC/outils/entries.txt` lists functions that the translator does not find by itself. `points-entree.py`, beside it, finds them in the game's program.
 - Run the checks that the [README](README.md#tests) lists before you open a pull request. GitHub runs them too, on Linux and on Windows.
 - After a change to a patch or to the revision of the translator, run `tests/missions.py` with your disc and look at the pictures: it finds what the other tests cannot see.
+- `recomplauncher.json` tells [RecompLauncher](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md) how to set the game up. Keep it in step with `keys-depart.ini`, the scripts' options and their exit codes: `tests/test_recomplauncher.py` compares them. After a change, also run `uvx check-jsonschema --schemafile https://recomplauncher.com/schema/recomplauncher.json recomplauncher.json`.
+- `.github/archive.sh <tag> <folder>` makes the archive of a release, with `recomplauncher.json` at its top: launchers only read the file from there.
 - Keep the licence: GPL 3 or later.

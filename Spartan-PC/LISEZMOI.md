@@ -17,6 +17,8 @@ Pour un autre ordinateur, copiez ce dossier (environ 1,6 Go, sans `ancienne-vers
 
 Au démarrage, choisissez la langue, puis « Mode 60Hz » si votre écran est à 60 Hz ou plus : le mouvement est plus régulier qu'en 50 Hz.
 
+**Avec un lanceur** : `Spartan.sh --disc "<image>.iso"`, ou `Spartan.cmd --disc "<image>.iso"`, prend l'image du disque où qu'elle soit. [RecompLauncher](https://recomplauncher.com) s'en sert, et garde ce que ce mode d'emploi place dans ce dossier (les programmes, `partie/`, les textures) dans le dossier `recompdata`, en haut du dossier du jeu. Son bouton « Delete Build Tools » fait de la place ; le jeu marche toujours.
+
 ## Commandes
 
 Les boutons et les touches sont dans la [présentation du projet](../README.fr.md#commandes). En plus :

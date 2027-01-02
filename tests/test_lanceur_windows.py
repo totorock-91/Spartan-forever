@@ -143,6 +143,36 @@ def test_version(jeu):
     assert r.returncode == 0 and r.stdout.startswith('Spartan-forever ') and 'commit abc' in r.stdout and not r.mots
 
 
+@pytest.fixture
+def recomplauncher(jeu, tmp_path):
+    """le jeu comme RecompLauncher le range : ce qui est construit dans son dossier, et le disque resté chez le joueur"""
+    donnees, disque = jeu.dossier.parent / 'recompdata', tmp_path / 'mon disque & moi.iso'
+    donnees.mkdir()
+    for d in ('windows', 'textures'): (jeu.dossier / d).rename(donnees / d)
+    (jeu.dossier.parent / 'Spartan.iso').rename(disque)
+    jeu.note, jeu.donnees, jeu.disque, jeu.env = donnees / 'windows' / 'lance.txt', donnees, str(disque), {'RECOMPLAUNCHER': '1', 'RECOMPLAUNCHER_DATA': str(donnees)}
+    return jeu
+
+
+def test_depuis_recomplauncher(recomplauncher):
+    """tout ce qui s'écrit va dans son dossier : ses mises à jour remplacent le reste"""
+    jeu = recomplauncher
+    r = jeu.lance('--disc', jeu.disque, '--fps', **jeu.env)
+    assert r.returncode == 0 and {r.mots[i + 1] for i, m in enumerate(r.mots) if m == '--disc'} == {jeu.disque} and r.mots[-1] == '--fps', r.stdout + r.stderr
+    assert r.mots[r.mots.index('--game-dir') + 1] == str(jeu.donnees / 'partie') and r.mots[r.mots.index('--memcard') + 1] == str(jeu.donnees / 'partie' / 'spartan.ps2')
+    assert f'PS2_TEX_PACK={jeu.donnees}\\textures' in r.lignes and f'PS2_TEX_BUTTONS={jeu.donnees}\\boutons-xbox' in r.lignes
+    assert (jeu.donnees / 'partie' / 'keys.ini').exists() and not (jeu.dossier / 'partie').exists() and '--fullscreen' not in r.mots
+    assert '--fullscreen' in jeu.lance('--disc', jeu.disque, **jeu.env, RECOMPLAUNCHER_MODE='bigpicture').mots
+
+
+def test_recomplauncher_dit_lui_meme_pourquoi(recomplauncher):
+    """un code par raison, expliqué dans recomplauncher.json, et rien qui attende une touche"""
+    jeu = recomplauncher
+    assert jeu.lance('--disc', str(jeu.donnees / 'rien.iso'), **jeu.env).returncode == 21
+    (jeu.donnees / 'windows' / 'ps2run.exe').unlink()
+    assert jeu.lance('--disc', jeu.disque, **jeu.env).returncode == 20
+
+
 @pytest.fixture(scope='session')
 def lanceur(tmp_path_factory):
     """Spartan.exe, compilé comme dans construire.ps1, sans l'icône"""
