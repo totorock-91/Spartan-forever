@@ -7,6 +7,7 @@
 param([string]$Travail)
 $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath"  # PowerShell 7 passe ses modules à ce qu'il lance : sans cette ligne, Get-FileHash y serait introuvable
 $ErrorActionPreference = 'Stop'; $ici = $PSScriptRoot; $jeu = Split-Path $ici
+$lanceur = "$jeu\Spartan.cmd"; if ($env:RECOMPLAUNCHER_DATA) { $jeu = $env:RECOMPLAUNCHER_DATA }  # RecompLauncher a son dossier, voir Spartan.cmd
 # les messages en français sur un Windows en français, en anglais ailleurs ; « set LANGUE=fr » ou « set LANGUE=en » force le choix. Les outils en Python suivent
 $langue = if ("$(if ($env:LANGUE) { $env:LANGUE } else { (Get-UICulture).Name })" -like 'fr*') { 'fr' } else { 'en' }; $env:LANGUE = $langue
 function Dit([string]$francais, [string]$anglais) { if ($langue -eq 'fr') { $francais } else { $anglais } }
@@ -33,6 +34,7 @@ $attendue = $programmes['windows/ps2run.exe']
 if (-not $attendue -or ($programmes.Keys | Where-Object { -not (Test-Path -LiteralPath "$neuf\$_") -or (Get-Empreinte "$neuf\$_") -ne $programmes[$_] })) {
   Stop-Avec "Les programmes de $neuf ne sont pas ceux que version.txt décrit : relancez construire.cmd." "The programs in $neuf are not those that version.txt describes: run construire.cmd again."
 }
+if ($env:RECOMPLAUNCHER_DATA) { $programmes.Remove('Spartan.exe') }  # il ne marche qu'à côté de Spartan.cmd, que RecompLauncher lance lui-même
 $cible = "$jeu\windows\ps2run.exe"; $garde = "$jeu\ancienne-version"
 if (Get-Process -Name ps2run, Spartan -ErrorAction SilentlyContinue | Where-Object { $_.Path -in $cible, "$jeu\Spartan.exe" }) { Stop-Avec 'Le jeu est ouvert : fermez-le, puis relancez.' 'The game is open: close it, then start again.' }
 $avant = @(if (Test-Path -LiteralPath "$jeu\version.txt") { Get-Content -LiteralPath "$jeu\version.txt" -Encoding UTF8 })
@@ -77,5 +79,5 @@ if (-not (Test-Path -LiteralPath "$jeu\textures")) {
   Write-Host (Dit "Pas encore de textures ×4 : outils\textures.cmd les fait, puis relancez construire.cmd avec -Installer. Ou copiez le dossier textures d'un autre PC." `
     'No ×4 textures yet: outils\textures.cmd makes them, then run construire.cmd with -Installer again. Or copy the folder textures from another PC.')
 }
-Write-Host (Dit 'Installé :' 'Installed:'); & "$jeu\Spartan.cmd" --version
+Write-Host (Dit 'Installé :' 'Installed:'); & $lanceur --version
 exit 0

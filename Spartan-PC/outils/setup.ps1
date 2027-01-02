@@ -1,12 +1,15 @@
 ﻿# De l'image de votre disque au jeu, d'un seul coup (Windows 10 et 11) : construit le programme, le met en place, puis fait les textures.
 #
 #   setup.cmd ["<image du disque>.iso"] [-Textures | -NoTextures] [-Work <dossier de travail>] [-Yes]
+#   setup.cmd --prepare "--game=<image du disque>.iso" [--textures]     pour RecompLauncher : ni fenêtre, ni question, ni textures si on ne les demande pas
 #
 # Sans image donnée, il prend celle du jeu européen rangée dans le dossier du projet, dans Spartan-PC ou dans le dossier au-dessus ; sinon, il la demande. Relancez-le
 # après une mise à jour : ce qui n'a pas changé n'est pas refait. -Yes prend la réponse proposée à chaque question.
-param([string]$Iso, [switch]$Textures, [switch]$NoTextures, [string]$Work, [switch]$Yes, [switch]$Help)
+param([string]$Iso, [switch]$Textures, [switch]$NoTextures, [string]$Work, [switch]$Yes, [switch]$Help, [switch]$Prepare)
 $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath"  # PowerShell 7 passe ses modules à ce qu'il lance : sans cette ligne, Get-FileHash y serait introuvable
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; $ici = $PSScriptRoot; $jeu = Split-Path $ici; $projet = Split-Path $jeu
+$donnees = if ($env:RECOMPLAUNCHER_DATA) { $env:RECOMPLAUNCHER_DATA } else { $jeu }  # RecompLauncher a son dossier pour tout ce qui n'est pas dans l'archive, voir Spartan.cmd
+if ($Prepare) { $Yes = $true; $Iso = $env:SPARTAN_JEU; [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false }  # l'image vient de setup.cmd ; RecompLauncher lit de l'UTF-8
 # les messages en français sur un Windows en français, en anglais ailleurs ; « set LANGUE=fr » ou « set LANGUE=en » force le choix. Les autres scripts suivent
 $langue = if ("$(if ($env:LANGUE) { $env:LANGUE } else { (Get-UICulture).Name })" -like 'fr*') { 'fr' } else { 'en' }; $env:LANGUE = $langue
 function Dit([string]$francais, [string]$anglais) { if ($langue -eq 'fr') { $francais } else { $anglais } }
@@ -24,16 +27,17 @@ function Test-Disque([string]$fichier) {  # le nom du programme du jeu européen
 function Find-Disque([string[]]$dossiers) {  # le dossier au-dessus n'existe pas quand le projet est à la racine d'un disque dur
   foreach ($d in $dossiers | Where-Object { $_ }) { Get-ChildItem -LiteralPath $d -Filter *.iso -File -ErrorAction SilentlyContinue | Where-Object { Test-Disque $_.FullName } | Select-Object -First 1 -ExpandProperty FullName }
 }
-function Test-JeuOuvert { [bool](Get-Process -Name ps2run, Spartan -ErrorAction SilentlyContinue | Where-Object { $_.Path -in "$jeu\windows\ps2run.exe", "$jeu\Spartan.exe" }) }
+function Test-JeuOuvert { [bool](Get-Process -Name ps2run, Spartan -ErrorAction SilentlyContinue | Where-Object { $_.Path -in "$donnees\windows\ps2run.exe", "$jeu\Spartan.exe" }) }
 function Invoke-Etape([string]$script, [object[]]$mots) {  # dans un autre PowerShell : construire.ps1 change les variables d'environnement
   & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$ici\$script" @mots
   if ($LASTEXITCODE) { Stop-Avec "Arrêté : la raison est au-dessus. Relancez setup.cmd, ce qui est déjà fait reste." 'Stopped: the reason is above. Run setup.cmd again, what is done stays.' }
 }
 if ($Help) {
-  Dit ((Get-Content -LiteralPath $PSCommandPath -Encoding UTF8 -TotalCount 6 | ForEach-Object { $_ -replace '^# ?', '' }) -join "`n") @'
+  Dit ((Get-Content -LiteralPath $PSCommandPath -Encoding UTF8 -TotalCount 7 | ForEach-Object { $_ -replace '^# ?', '' }) -join "`n") @'
 From your disc image to the game in one go (Windows 10 and 11): builds the program, puts it in place, then makes the textures.
 
   setup.cmd ["<disc image>.iso"] [-Textures | -NoTextures] [-Work <work folder>] [-Yes]
+  setup.cmd --prepare "--game=<disc image>.iso" [--textures]     for RecompLauncher: no window, no questions, and textures only when asked for
 
 Without an image, it takes the one of the European game that lies in the project's folder, in Spartan-PC or in the folder above; if there is none, it asks. Run it
 again after an update: what has not changed is not made again. -Yes takes the suggested answer to every question.
@@ -41,12 +45,14 @@ again after an update: what has not changed is not made again. -Yes takes the su
   exit 0
 }
 Write-Host "Spartan-forever $([IO.File]::ReadAllText("$jeu\VERSION").Trim())"
+if (-not $Work -and $donnees -ne $jeu) { $Work = "$donnees\cache" }
 # 1. ce PC peut-il construire le jeu, et le faire tourner ?
 $noyau = Add-Type -Name Noyau -Namespace Spartan -PassThru -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool IsProcessorFeaturePresent(uint numero);'
 if (-not [Environment]::Is64BitOperatingSystem -or -not $noyau::IsProcessorFeaturePresent(40)) {  # 40 : PF_AVX2_INSTRUCTIONS_AVAILABLE
   Stop-Avec "Ce processeur ne connaît pas l'AVX2 : le jeu ne démarrerait pas. Il faut un Intel Core de 2013 ou plus récent, ou un AMD Ryzen." `
     'This processor does not have AVX2: the game would not start. It takes an Intel Core from 2013 or later, or an AMD Ryzen.'
 }
+if ($Prepare) { . "$ici\preparer.ps1"; Test-AJour }  # il s'arrête là si tout est à jour
 # Windows 11 peut refuser tout programme qu'il ne connaît pas, et ceux d'ici sont neufs. 0 : désactivé, 1 : activé, 2 : à l'essai, il ne refuse encore rien
 $controle = try { (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -Name VerifiedAndReputablePolicyState -ErrorAction Stop).VerifiedAndReputablePolicyState } catch { 0 }
 if ($controle -eq 1) {
@@ -74,12 +80,13 @@ if (-not (Test-Disque $Iso)) {
   Stop-Avec "$nom n'est pas l'image du jeu européen (SLES-53393), la seule que ces outils connaissent." "$nom is not an image of the European game (SLES-53393), the only one these tools know."
 }
 Write-Host (Dit "Disque : $Iso" "Disc: $Iso")
+if ($Prepare) { Invoke-Preparation; exit 0 }
 # 3. ce qu'il reste à faire, et la place
 if (-not $Work) { $Work = "$projet\travail"; if ($Work.Length -gt 80) { $Work = "$env:SystemDrive\spartan-forever" } }  # Windows s'arrête à 260 caractères, et le kit a des dossiers profonds
 $neuf = -not (Test-Path -LiteralPath $Work) -or -not (Get-ChildItem -LiteralPath $Work -Force | Select-Object -First 1)
 $Work = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Work)).FullName.TrimEnd('\')
 if ($neuf) { [IO.File]::WriteAllText("$Work\.spartan-forever", '') }  # un dossier neuf ou vide est à nous : lui seul pourra être effacé à la fin
-$faire = if (Test-Path -LiteralPath "$jeu\textures") { $false } elseif ($Textures) { $true } elseif ($NoTextures) { $false } else {
+$faire = if (Test-Path -LiteralPath "$donnees\textures") { $false } elseif ($Textures) { $true } elseif ($NoTextures) { $false } else {
   Test-Oui $true 'Faire aussi les textures ×4 et les boutons Xbox ? Une demi-heure de plus sur un PC rapide, sur le processeur seulement. Vous pourrez déjà jouer.' `
     'Make the ×4 textures and the Xbox buttons too? Half an hour more on a fast PC, on the processor only. You will be able to play already.'
 }

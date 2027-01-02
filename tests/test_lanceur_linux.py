@@ -172,3 +172,44 @@ def test_reglages_du_joueur_jamais_remplaces(jeu):
     (jeu.dossier / 'partie' / 'keys.ini').write_text('scale = 8\n')
     jeu.lance()
     assert (jeu.dossier / 'partie' / 'keys.ini').read_text() == 'scale = 8\n'
+
+
+@pytest.fixture
+def recomplauncher(jeu, tmp_path):
+    """le jeu comme RecompLauncher le range : ce qui est construit dans son dossier, et le disque resté chez le joueur"""
+    donnees, disque = jeu.dossier.parent / 'recompdata', tmp_path / 'mon disque.iso'
+    donnees.mkdir()
+    for d in ('linux', 'textures'): (jeu.dossier / d).rename(donnees / d)
+    (jeu.dossier.parent / 'Spartan.iso').rename(disque)
+    jeu.donnees, jeu.disque, jeu.env = donnees, str(disque), {'RECOMPLAUNCHER': '1', 'RECOMPLAUNCHER_DATA': str(donnees)}
+    return jeu
+
+
+def test_depuis_recomplauncher(recomplauncher):
+    """tout ce qui s'écrit va dans son dossier : ses mises à jour remplacent le reste"""
+    jeu = recomplauncher
+    r = jeu.lance('--disc', jeu.disque, '--fps', **jeu.env)
+    assert r.returncode == 0 and r.lance['mots'].count('--disc') == 1 and jeu.valeur(r, '--disc') == jeu.disque and r.lance['mots'][-1] == '--fps', r.stderr
+    assert jeu.valeur(r, '--game-dir') == str(jeu.donnees / 'partie') and jeu.valeur(r, '--memcard') == str(jeu.donnees / 'partie' / 'spartan.ps2')
+    assert r.lance['env']['PS2_TEX_PACK'] == str(jeu.donnees / 'textures') and r.lance['env']['PS2_TEX_BUTTONS'] == str(jeu.donnees / 'boutons-xbox')
+    assert (jeu.donnees / 'partie' / 'keys.ini').exists() and '--fullscreen' not in r.lance['mots']
+    assert '--fullscreen' in jeu.lance('--disc', jeu.disque, **jeu.env, RECOMPLAUNCHER_MODE='bigpicture').lance['mots']
+
+
+def test_recomplauncher_dit_lui_meme_pourquoi(recomplauncher):
+    """un code par raison, expliqué dans recomplauncher.json, et pas de fenêtre de plus : à la manette, personne ne pourrait la fermer"""
+    jeu = recomplauncher
+    assert jeu.lance('--disc', '/nulle/part.iso', **jeu.env).returncode == 21
+    (jeu.faux_programmes / 'ldd').write_text('#!/bin/sh\necho "libSDL2-2.0.so.0 => not found"\n')
+    assert jeu.lance('--disc', jeu.disque, **jeu.env).returncode == 22
+    (jeu.faux_programmes / 'ldd').write_text('#!/bin/sh\necho "version GLIBC_2.44 not found"\n')
+    assert jeu.lance('--disc', jeu.disque, **jeu.env).returncode == 23
+    (jeu.donnees / 'linux' / 'ps2run').unlink()
+    assert jeu.lance('--disc', jeu.disque, **jeu.env).returncode == 20 and not jeu.fenetre.exists()
+
+
+def test_disque_donne_sans_recomplauncher(jeu, tmp_path):
+    """Spartan.sh --disc : pour Steam ou un autre lanceur, sans rien déplacer"""
+    (jeu.dossier.parent / 'Spartan.iso').rename(tmp_path / 'ailleurs.iso')
+    r = jeu.lance('--disc', str(tmp_path / 'ailleurs.iso'))
+    assert jeu.valeur(r, '--disc') == str(tmp_path / 'ailleurs.iso') and jeu.valeur(r, '--game-dir') == str(jeu.dossier / 'partie')

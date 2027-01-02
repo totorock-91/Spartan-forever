@@ -33,9 +33,12 @@ depot=https://github.com/exoteric33/ps2-native-recomp; version=12a0107137fe77961
 image=localhost/spartan-dev:ubuntu24.04
 podman image exists "$image" || podman build -t "$image" -f "$ici/Containerfile" "$ici"
 dans() {  # dans <dossier des sources> <commande...> : dans le conteneur, en priorité basse
-  local sources="$1"; shift
+  local sources="$1" garde=(); shift
+  # un conteneur survit à ce qui l'a lancé. VERROU, un fichier que setup.sh --prepare tient verrouillé, dit s'il est encore là : sinon, tout s'arrête
+  # shellcheck disable=SC2016
+  [ -z "${VERROU:-}" ] || garde=(bash -c '"$@" & travail=$!; flock /verrou true & wait -n -p fini; code=$?; [ "$fini" = "$travail" ] || code=1; exit "$code"' -)
   podman run --rm --security-opt label=disable --userns=keep-id -e HOME=/tmp -e PS2_JOBS="$coeurs" \
-    -v "$sources":/work -v "$t/linux/generated":/gen -v "$iso":/disc/spartan.iso:ro -w /work "$image" nice -n 15 "$@"
+    -v "$sources":/work -v "$t/linux/generated":/gen -v "$iso":/disc/spartan.iso:ro ${VERROU:+-v "$VERROU:/verrou"} -w /work "$image" "${garde[@]}" nice -n 15 "$@" 9>&-  # 9 : le verrou, que podman laisserait ouvert dans un programme à lui
 }
 note() {  # note <journal> <commande...> : sa sortie va dans ce journal. Si elle échoue, la fin s'affiche : sans cela, rien ne dirait pourquoi tout s'arrête
   local journal="$t/$1" code=0; shift
