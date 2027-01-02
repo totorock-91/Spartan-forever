@@ -9,7 +9,7 @@ This folder is the game: the launchers, and everything that the setup builds. Yo
 ## Play
 
 - **Windows:** double-click `Spartan.exe`. In Steam, add it with *Add a Non-Steam Game*; the launch option `--fullscreen` starts in full screen. `Spartan.cmd` starts the game in the same way, with one more black window: `Spartan.exe` uses it, keep both.
-- **Linux:** open *Spartan-forever* in the applications menu, or run `./Spartan.sh`. For Steam's Game Mode, add `Spartan.sh` as a non-Steam game.
+- **Linux:** open the AppImage. If you built from the repository, open *Spartan-forever* in the applications menu, or run `./Spartan.sh`. For Steam's Game Mode, add `Spartan.sh` as a non-Steam game.
 
 The disc image must lie in this folder or in the folder just above. If there are several, the launcher takes the European game (SLES-53393); if there is only another disc, it says so.
 
@@ -19,7 +19,9 @@ At the start, choose the language, then the 60 Hz mode if your screen runs at 60
 
 The keys are in the [README](../README.md#controls).
 
-**With a launcher:** `Spartan.sh --disc "<image>.iso"`, or `Spartan.cmd --disc "<image>.iso"`, takes the disc image from anywhere. [RecompLauncher](https://recomplauncher.com) uses it, and keeps what this manual places in this folder (the programs, `partie/`, the textures) in the folder `recompdata`, at the top of the game's folder. Its button *Delete Build Tools* makes room; the game still plays.
+**With the AppImage**, what this manual places in this folder (the programs, `partie/`, the textures) is in `~/.local/share/spartan-forever`.
+
+**With a launcher:** `Spartan.sh --disc "<image>.iso"`, or `Spartan.cmd --disc "<image>.iso"`, takes the disc image from anywhere. [RecompLauncher](https://recomplauncher.com) uses it, and keeps what this manual places in this folder (the programs, `partie/`, the textures) in the folder `recompdata`, at the top of the game's folder. Its button *Delete Build Tools* makes room on Windows; the game still plays.
 
 ## Settings
 

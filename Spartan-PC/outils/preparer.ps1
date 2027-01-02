@@ -61,6 +61,18 @@ function New-Textures([int]$de) {
   Move-Item -LiteralPath "$atelier\liste" -Destination $liste -Force; Remove-Item -LiteralPath $atelier -Recurse -Force
 }
 
+function Complete-Reglages {  # RecompLauncher peut écrire keys.ini avant nous, avec ses seuls réglages : ils passent dans le fichier entier, qui explique les autres et les touches
+  $f = "$donnees\partie\keys.ini"; $entier = [IO.File]::ReadAllText("$ici\keys-depart.ini")
+  if (Test-Path -LiteralPath $f) {
+    $avant = [IO.File]::ReadAllText($f); if ($avant -match '(?m)^# keys\.ini') { return }
+    foreach ($m in [regex]::Matches($avant, '(?m)^[ \t]*([a-z0-9_]+)[ \t]*=[ \t]*([A-Za-z0-9_.,+: -]*?)[ \t\r]*$')) {
+      $motif = "(?m)^(# )?$($m.Groups[1].Value) *=.*$"; $ligne = "$($m.Groups[1].Value) = $($m.Groups[2].Value)"
+      if ($entier -match $motif) { $entier = [regex]::Replace($entier, $motif, $ligne) } else { $entier += "$ligne`n" }
+    }
+  }
+  [void][IO.Directory]::CreateDirectory("$donnees\partie"); [IO.File]::WriteAllText($f, $entier)
+}
+
 function Test-AJour {  # tout est-il déjà fait ? Alors tout s'arrête là. Dans une fonction : « exit » dans un fichier chargé ne quitterait que lui
   # RecompLauncher a vérifié le disque ; un autre lanceur, peut-être pas. « wrong-input game » rouvre la ligne où le joueur choisit son image
   if (-not $Iso -or -not (Test-Path -LiteralPath $Iso -PathType Leaf) -or -not (Test-Disque $Iso)) {
@@ -99,8 +111,7 @@ function Invoke-Preparation {
       exit 1
     }
     if (Invoke-Suivi $fin $fin installer.ps1 @($Work)) { exit 1 }
-    # avant RecompLauncher, qui n'y change que les réglages de sa page
-    if (-not (Test-Path -LiteralPath "$donnees\partie\keys.ini")) { [void][IO.Directory]::CreateDirectory("$donnees\partie"); Copy-Item -LiteralPath "$ici\keys-depart.ini" -Destination "$donnees\partie\keys.ini" }
+    Complete-Reglages
     [IO.File]::WriteAllText($marque, $voulu); $debut = $fin
   }
   if ($agrandir) { New-Textures $debut } elseif (-not $Textures) { Remove-Textures }

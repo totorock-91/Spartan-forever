@@ -15,9 +15,9 @@
     }
   ],
   "prepare": {
-    "program": ["setup.cmd", "setup.sh"],
+    "program": ["Spartan-forever-linux-x86_64.AppImage", "setup.cmd", "setup.sh"],
     "args": ["--prepare", "--game={input:game}"],
-    "label": "Builds the game from your disc, in 5 to 10 minutes. The first time, it downloads the build tools too.",
+    "label": "Builds the game from your disc, in 2 to 10 minutes. On Windows, it downloads the build tools the first time.",
     "done": ["{data}/construit.txt"],
     "options": [
       {
@@ -30,7 +30,7 @@
     ]
   },
   "start": {
-    "program": ["Spartan-PC/Spartan.cmd", "Spartan-PC/Spartan.sh"],
+    "program": ["Spartan-forever-linux-x86_64.AppImage", "Spartan-PC/Spartan.cmd", "Spartan-PC/Spartan.sh"],
     "args": ["--disc", "{input:game}"],
     "opens": "game"
   },
@@ -181,7 +181,7 @@
     "20": "The game is not built yet. Set it up again on the game's page.",
     "21": "It could not find your disc image, or it is not the European game (SLES-53393). Pick it again on the game's page.",
     "22": "The library SDL2 is missing. Install it from your system's software: libsdl2-2.0-0 on Debian and Ubuntu, SDL2 on Fedora, sdl2-compat on Arch.",
-    "23": "This Linux is too old for the game. It needs Ubuntu 24.04, Debian 13, Fedora 40 or a system as recent (glibc 2.39)."
+    "23": "This Linux is too old for the game's program. Take the game's AppImage: it runs on systems from 2022 or later (glibc 2.35)."
   },
   "looks": {
     "allowed": false,
@@ -189,13 +189,13 @@
   },
   "system": {
     "windows": { "version": "10" },
-    "linux": { "glibc": "2.39" },
+    "linux": { "glibc": "2.35" },
     "minimum": {
-      "os": "Windows 10 or 11, or a Linux from 2024 or later: Ubuntu 24.04, Debian 13, Fedora 40, Arch, Bazzite",
+      "os": "Windows 10 or 11, or a Linux from 2022 or later (glibc 2.35), such as Ubuntu 22.04",
       "cpu": "Intel Core since about 2013, or AMD Ryzen, with AVX2",
       "cpu_features": ["avx2"],
       "gpu": "A graphics card with Vulkan (Linux) or Direct3D 11 (Windows)",
-      "storage": "5 GB, or 8 GB with the textures"
+      "storage": "5 GB on Windows, 2 GB on Linux, and 3 GB more for the textures"
     }
   }
 }

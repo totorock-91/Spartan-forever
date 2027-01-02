@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Spartan-forever
+GenericName=Spartan: Total Warrior
+Comment=Spartan: Total Warrior, built from your PlayStation 2 disc
+Comment[fr]=Spartan: Total Warrior, construit depuis votre disque PlayStation 2
+Exec=AppRun %U
+Icon=spartan-forever
+Terminal=false
+Categories=Game;ActionGame;
+Keywords=spartan;total warrior;sparte;ps2;
+StartupWMClass=spartan-forever

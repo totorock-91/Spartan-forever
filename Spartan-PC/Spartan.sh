@@ -34,7 +34,7 @@ case "$absent" in
   *SDL2*) arret 22 "$(dit "Il manque la bibliothèque SDL2." "The library SDL2 is missing.") $paquets" ;;
 esac
 bibliotheques="$(PATH="$PATH:/usr/sbin:/sbin" ldconfig -p 2> /dev/null)"
-if [ -n "$bibliotheques" ] && [[ $bibliotheques != *libshaderc* ]]; then
+if [ -z "${SPARTAN_ATELIER:-}" ] && [ -n "$bibliotheques" ] && [[ $bibliotheques != *libshaderc* ]]; then  # l'AppImage apporte la sienne
   montre "$(dit "Il manque la bibliothèque shaderc : le jeu va s'ouvrir avec une image moins bonne." "The library shaderc is missing: the game will open with a poorer picture.") $paquets"
 fi
 # L'image du jeu européen, même s'il y en a d'autres à côté : le nom de son programme est au début, dans le répertoire du disque.

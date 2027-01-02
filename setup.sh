@@ -51,7 +51,8 @@ if [ "$(uname -m)" != x86_64 ] || ! grep -qw avx2 /proc/cpuinfo; then
 fi
 # shellcheck source=Spartan-PC/outils/preparer.sh
 if [ "$preparer" = 1 ]; then . "$jeu/outils/preparer.sh"; fi  # il s'arrête là si tout est à jour
-manque=(); for o in podman git python3 curl; do command -v "$o" > /dev/null || manque+=("$o"); done
+manque=(); outils=(podman git python3 curl); [ -z "${SPARTAN_ATELIER:-}" ] || outils=()  # l'AppImage apporte les siens
+for o in "${outils[@]}"; do command -v "$o" > /dev/null || manque+=("$o"); done
 if [ ${#manque[@]} -gt 0 ]; then
   # shellcheck disable=SC1091
   famille="$( (. /etc/os-release && echo "${ID:-} ${ID_LIKE:-}") 2> /dev/null || true)"; commande=""

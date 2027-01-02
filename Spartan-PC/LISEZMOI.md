@@ -9,7 +9,7 @@ Ce dossier est le jeu : les lanceurs, et tout ce que `setup` construit. Vous pou
 ## Jouer
 
 - **Windows** : double-cliquez sur `Spartan.exe`. Dans Steam, ajoutez-le avec « Ajouter un jeu non-Steam » ; `--fullscreen` dans les options de lancement démarre en plein écran. `Spartan.cmd` lance le jeu de la même façon, avec une fenêtre noire de plus : `Spartan.exe` s'en sert, gardez les deux.
-- **Linux** : ouvrez « Spartan-forever » dans le menu des applications (rubrique Jeux), ou lancez `./Spartan.sh`. Dans Dolphin, double-cliquez sur « Spartan-forever », puis choisissez « Lancer » ; un clic droit propose « Démarrer en plein écran ». Pour le mode Jeu de Steam, ajoutez `Spartan.sh` comme jeu non-Steam.
+- **Linux** : ouvrez l'AppImage. Si vous avez construit depuis le dépôt, ouvrez « Spartan-forever » dans le menu des applications (rubrique Jeux), ou lancez `./Spartan.sh`. Dans Dolphin, double-cliquez sur « Spartan-forever », puis choisissez « Lancer » ; un clic droit propose « Démarrer en plein écran ». Pour le mode Jeu de Steam, ajoutez `Spartan.sh` comme jeu non-Steam.
 
 L'image du disque (`.iso`) doit se trouver dans ce dossier ou dans le dossier juste au-dessus. S'il y en a plusieurs, le lanceur prend celle du jeu européen (SLES-53393) ; s'il n'y a qu'un autre disque, il le dit.
 
@@ -17,7 +17,9 @@ Pour un autre ordinateur, copiez ce dossier (environ 1,6 Go, sans `ancienne-vers
 
 Au démarrage, choisissez la langue, puis « Mode 60Hz » si votre écran est à 60 Hz ou plus : le mouvement est plus régulier qu'en 50 Hz.
 
-**Avec un lanceur** : `Spartan.sh --disc "<image>.iso"`, ou `Spartan.cmd --disc "<image>.iso"`, prend l'image du disque où qu'elle soit. [RecompLauncher](https://recomplauncher.com) s'en sert, et garde ce que ce mode d'emploi place dans ce dossier (les programmes, `partie/`, les textures) dans le dossier `recompdata`, en haut du dossier du jeu. Son bouton « Delete Build Tools » fait de la place ; le jeu marche toujours.
+**Avec l'AppImage**, ce que ce mode d'emploi place dans ce dossier (les programmes, `partie/`, les textures) est dans `~/.local/share/spartan-forever`.
+
+**Avec un lanceur** : `Spartan.sh --disc "<image>.iso"`, ou `Spartan.cmd --disc "<image>.iso"`, prend l'image du disque où qu'elle soit. [RecompLauncher](https://recomplauncher.com) s'en sert, et garde ce que ce mode d'emploi place dans ce dossier (les programmes, `partie/`, les textures) dans le dossier `recompdata`, en haut du dossier du jeu. Son bouton « Delete Build Tools » fait de la place sous Windows ; le jeu marche toujours.
 
 ## Commandes
 

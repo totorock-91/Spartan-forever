@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Spartan-forever en un seul fichier : il construit le jeu depuis l'image du disque du joueur, puis le lance.
+#
+#   Spartan-forever.AppImage [options du jeu]                            demande l'image la première fois, puis joue
+#   Spartan-forever.AppImage --disc <image>.iso [options du jeu]         joue, sans rien demander ni construire (RecompLauncher)
+#   Spartan-forever.AppImage --prepare --game=<image>.iso [--textures]   construit, sans fenêtre (RecompLauncher)
+#
+# Il marche aussi déplié, sans FUSE, et n'écrit jamais dans son propre dossier : tout va dans celui de RecompLauncher, ou dans ~/.local/share/spartan-forever.
+set -eu
+ici="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"; jeu="$ici/usr/share/spartan-forever"
+export SPARTAN_ATELIER="$ici/usr/atelier"  # le compilateur, Python et les parties déjà compilées, à la place d'un conteneur
+export RECOMPLAUNCHER_DATA="${RECOMPLAUNCHER_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/spartan-forever}"
+export LD_LIBRARY_PATH="$ici/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"  # SDL2 et shaderc seulement : le reste vient du système
+unset PYTHONHOME PYTHONPATH
+export PYTHONDONTWRITEBYTECODE=1
+case "${1:-}" in
+  --prepare | --help | -h) exec bash "$jeu/setup.sh" "$@" ;;
+  --disc | --version) exec bash "$jeu/Spartan-PC/Spartan.sh" "$@" ;;
+esac
+mkdir -p "$RECOMPLAUNCHER_DATA"
+# la fenêtre ne s'ouvre que s'il y a quelque chose à demander ou à construire ; elle écrit l'image choisie dans disque.txt
+"$SPARTAN_ATELIER/python/bin/python3" -X utf8 "$ici/usr/share/spartan-forever/fenetre.py" "$jeu/setup.sh" || exit 0
+exec bash "$jeu/Spartan-PC/Spartan.sh" --disc "$(cat "$RECOMPLAUNCHER_DATA/disque.txt")" "$@"

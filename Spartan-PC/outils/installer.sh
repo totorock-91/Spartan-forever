@@ -18,9 +18,10 @@ The programs that are replaced stay in ancienne-version/: to go back to them, pu
 copied when there are none yet, to keep your changes. The folder partie/ (saves, settings) is never touched."
   exit 2
 fi
-t="$(cd "$1" && pwd)"; neuf="$t/resultat"; programmes=(linux/ps2run windows/ps2run.exe)
+t="$(cd "$1" && pwd)"; neuf="$t/resultat"
 [ -f "$neuf/version.txt" ] || {
   dit "Rien à installer : $neuf/version.txt manque. Lancez d'abord construire.sh jusqu'au bout." "Nothing to install: $neuf/version.txt is missing. First run construire.sh to its end." >&2; exit 1; }
+mapfile -t programmes < <(sed -nE 's/^[0-9a-f]{64}  //p' "$neuf/version.txt")  # l'AppImage ne fait que celui de Linux
 empreintes() { grep -E '^[0-9a-f]{64}  ' "$1/version.txt"; }
 (cd "$neuf" && empreintes . | sha256sum -c --quiet) || {
   dit "Les programmes de $neuf ne sont pas ceux que version.txt décrit : relancez construire.sh." "The programs in $neuf are not those that version.txt describes: run construire.sh again." >&2; exit 1; }

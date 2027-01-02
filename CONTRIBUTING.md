@@ -33,5 +33,5 @@ F9 in the game writes a report into `Spartan-PC/partie/reports`. Its `info.txt`,
 - Run the checks that the [README](README.md#tests) lists before you open a pull request. GitHub runs them too, on Linux and on Windows.
 - After a change to a patch or to the revision of the translator, run `tests/missions.py` with your disc and look at the pictures: it finds what the other tests cannot see.
 - `recomplauncher.json` tells [RecompLauncher](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md) how to set the game up. Keep it in step with `keys-depart.ini`, the scripts' options and their exit codes: `tests/test_recomplauncher.py` compares them. After a change, also run `uvx check-jsonschema --schemafile https://recomplauncher.com/schema/recomplauncher.json recomplauncher.json`.
-- `.github/archive.sh <tag> <folder>` makes the archive of a release, with `recomplauncher.json` at its top: launchers only read the file from there.
+- A release: write its part of the changelog and its number in `Spartan-PC/VERSION`, then push the tag `v<number>`. GitHub makes the AppImage (`appimage/construire.sh`) and the Windows archive (`.github/archive.sh`), and a draft to read before you publish it. `recomplauncher.json` is at the top of both: launchers only read it from there.
 - Keep the licence: GPL 3 or later.
