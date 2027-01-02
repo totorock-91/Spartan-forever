@@ -19,6 +19,8 @@ At the start, choose the language, then the 60 Hz mode if your screen runs at 60
 
 The keys are in the [README](../README.md#controls).
 
+**With a launcher:** `Spartan.sh --disc "<image>.iso"`, or `Spartan.cmd --disc "<image>.iso"`, takes the disc image from anywhere. [RecompLauncher](https://recomplauncher.com) uses it, and keeps what this manual places in this folder (the programs, `partie/`, the textures) in the folder `recompdata`, at the top of the game's folder. Its button *Delete Build Tools* makes room; the game still plays.
+
 ## Settings
 
 The F1 menu writes them to `partie/keys.ini`. If you delete that file, the launcher puts the first settings back.

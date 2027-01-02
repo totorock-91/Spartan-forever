@@ -1,5 +1,12 @@
 # Changelog
 
+## Next version
+
+- **RecompLauncher support.** [RecompLauncher](https://recomplauncher.com) can build the game from your disc image, start it, show its main settings and back up your memory card. What it makes is in `recompdata`, in the game's folder.
+- `Spartan.sh` and `Spartan.cmd` take a disc image from anywhere with `--disc "<image>.iso"`.
+- The archive's name now says which systems it is for: `Spartan-forever-<version>-windows-linux-x64.zip`.
+- On Linux, textures whose copy was interrupted no longer pass for a complete pack.
+
 ## 2.1.0 (2 January 2027)
 
 - **PlayStation or Xbox buttons at any moment.** The game shows those of the controller in your hands, and changes them while you play. Before, they were chosen at the start, and only Sony's own controllers counted as PlayStation ones.
