@@ -64,19 +64,26 @@ if [ ! -f "$iso" ] || ! bon_disque "$iso"; then
 fi
 echo "progress 0.01 $(dit "Vérification" "Checking")"
 # de quoi dépend le programme : les outils qui le font, et le disque (sa taille et sa date : le relire en entier prendrait trop de temps à chaque version)
-voulu="$(cd "$jeu/outils" && cat construire.sh Containerfile entries.txt pas-de-temps.pnach programmes-vu.py sources-kit.sh entetes-windows.py corrections/*.patch | sha256sum | cut -d' ' -f1) $(stat -Lc '%s %Y' "$iso")"
+construire="$jeu/outils/construire.sh"; fabrication=(Containerfile sources-kit.sh entetes-windows.py); besoin=5  # en Go, la première fois
+if [ -n "${SPARTAN_ATELIER:-}" ]; then construire="$jeu/outils/construire-ici.sh"; fabrication=(construire-ici.sh "$SPARTAN_ATELIER/atelier.txt"); besoin=2; fi  # l'AppImage a ses outils
+voulu="$(cd "$jeu/outils" && cat construire.sh entries.txt pas-de-temps.pnach programmes-vu.py corrections/*.patch "${fabrication[@]}" | sha256sum | cut -d' ' -f1) $(stat -Lc '%s %Y' "$iso")"
 construit=0; if [ "$(cat "$donnees/construit.txt" 2> /dev/null)" = "$voulu" ] && [ -x "$donnees/linux/ps2run" ]; then construit=1; fi
 if [ "$textures" != 1 ]; then textures=0; fi
 if [ "$construit" = 1 ]; then
   if [ "$textures" = 0 ]; then retire_textures; fi
   if [ "$textures" = 0 ] || [ -e "$liste" ]; then echo "progress 1 Already built"; exit 0; fi
 fi
-if [ -n "${FLATPAK_ID:-}" ] && ! command -v podman > /dev/null; then
-  arret "La version Flatpak de RecompLauncher ne peut pas lancer podman, qui construit le jeu. Prenez sa version AppImage ou .deb." \
-    "The Flatpak of RecompLauncher cannot run podman, which builds the game. Use its AppImage or .deb instead."
+if [ -n "${SPARTAN_ATELIER:-}" ]; then
+  glibc="$(getconf GNU_LIBC_VERSION 2> /dev/null | cut -d' ' -f2)"
+  if [ -n "$glibc" ] && [ "$(printf '%s\n' 2.35 "$glibc" | sort -V | head -n 1)" != 2.35 ]; then
+    arret "Ce Linux est trop ancien (glibc $glibc) : il faut la 2.35 ou une plus récente, donc un système de 2022 ou après." "This Linux is too old (glibc $glibc): it takes 2.35 or later, so a system from 2022 or after."
+  fi
+elif [ -n "${FLATPAK_ID:-}" ] && ! command -v podman > /dev/null; then
+  arret "La version Flatpak de RecompLauncher ne peut pas lancer podman, qui construit le jeu. Prenez l'AppImage du jeu, qui n'en a pas besoin." \
+    "The Flatpak of RecompLauncher cannot run podman, which builds the game. Take the game's AppImage, which does not need it."
 fi
 bibliotheques="$(PATH="$PATH:/usr/sbin:/sbin" ldconfig -p 2> /dev/null || true)"
-if [ -n "$bibliotheques" ] && [[ $bibliotheques != *libSDL2-2.0.so.0* ]]; then
+if [ -z "${SPARTAN_ATELIER:-}" ] && [ -n "$bibliotheques" ] && [[ $bibliotheques != *libSDL2-2.0.so.0* ]]; then
   arret "Il manque la bibliothèque SDL2, sans laquelle le jeu ne démarre pas. Installez-la, puis recommencez : sudo apt install libsdl2-2.0-0 libshaderc1 (Debian, Ubuntu), sudo dnf install SDL2 libshaderc (Fedora) ou sudo pacman -S sdl2-compat shaderc (Arch)." \
     "The library SDL2 is missing, and the game does not start without it. Install it, then set up again: sudo apt install libsdl2-2.0-0 libshaderc1 (Debian, Ubuntu), sudo dnf install SDL2 libshaderc (Fedora) or sudo pacman -S sdl2-compat shaderc (Arch)."
 fi
@@ -84,13 +91,13 @@ fi
 menage() { if [ -s "$travail/.images" ]; then xargs podman rmi < "$travail/.images" > /dev/null 2>&1 || true; fi; rm -f "$travail/.images"; }
 
 prepare() {
-  local besoin=1 libre fin=97 debut=2 i
+  local libre fin=97 debut=2 i
   mkdir -p "$travail"
   # un seul à la fois. Le conteneur de construire.sh surveille aussi ce verrou, et s'arrête dès qu'il se libère : tué d'un coup, rien ne peut plus l'arrêter d'ici
   export VERROU="$travail/.verrou"; exec 9> "$VERROU"
   flock -w 30 9 || arret "Une autre installation du jeu est en cours : attendez qu'elle finisse." "Another setup of the game is running: wait until it is done."
   find "$travail/linux/.git" "$travail/windows/.git" -name '*.lock' -delete 2> /dev/null || true  # laissés par un git tué net, ils bloqueraient le suivant
-  if [ "$construit" = 0 ] && [ ! -e "$travail/resultat/version.txt" ]; then besoin=5; fi
+  if [ "$construit" = 1 ] || { [ -z "${SPARTAN_ATELIER:-}" ] && [ -e "$travail/resultat/version.txt" ]; }; then besoin=1; fi
   if [ "$textures" = 1 ] && [ ! -e "$liste" ]; then besoin=$((besoin + 3)); fi
   libre=$(( $(df -Pk "$travail" | awk 'NR == 2 { print $4 }') / 1048576 ))
   if [ "$libre" -lt "$besoin" ]; then
@@ -99,14 +106,14 @@ prepare() {
   if [ "$construit" = 0 ]; then
     rm -f "$donnees/construit.txt"  # écrit de nouveau à la fin : une construction interrompue recommence
     # les images du conteneur, 1,8 Go, vont hors de ce dossier, et rien ne les y effacerait : celles que cette étape fait venir repartent avec elle
-    if [ ! -e "$travail/.images" ]; then
+    if [ -z "${SPARTAN_ATELIER:-}" ] && [ ! -e "$travail/.images" ]; then
       for i in "$(sed -n 's/^image=//p' "$jeu/outils/construire.sh")" "$(sed -n 's/^FROM //p' "$jeu/outils/Containerfile")"; do podman image exists "$i" || echo "$i"; done > "$travail/.images.partiel"
       mv "$travail/.images.partiel" "$travail/.images"
     fi
     trap menage EXIT
     if [ "$textures" = 1 ] && [ ! -e "$liste" ]; then fin=25; fi
-    echo "progress 0.02 $(dit "Téléchargement des outils de construction" "Downloading the build tools")"
-    suivre 2 "$fin" "$jeu/outils/construire.sh" "$iso" "$travail"
+    [ -n "${SPARTAN_ATELIER:-}" ] || echo "progress 0.02 $(dit "Téléchargement des outils de construction" "Downloading the build tools")"
+    suivre 2 "$fin" "$construire" "$iso" "$travail"
     menage; "$jeu/outils/installer.sh" "$travail"
     # avant RecompLauncher, qui n'y change que les réglages de sa page
     if [ ! -e "$donnees/partie/keys.ini" ]; then mkdir -p "$donnees/partie"; cp "$jeu/outils/keys-depart.ini" "$donnees/partie/keys.ini"; fi

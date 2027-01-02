@@ -23,9 +23,12 @@ Result: <work folder>/textures (the pack), <work folder>/png (the same pictures,
 (the buttons A, B, X and Y, for an Xbox controller)."
   exit 2
 fi
-command -v curl > /dev/null || { dit "Il manque « curl » : installez-le, puis relancez." "'curl' is missing: install it, then start again." >&2; exit 1; }
+[ -n "${SPARTAN_ATELIER:-}" ] || command -v curl > /dev/null || { dit "Il manque « curl » : installez-le, puis relancez." "'curl' is missing: install it, then start again." >&2; exit 1; }
 iso="$(readlink -f "$1")"; mkdir -p "$2"; t="$(cd "$2" && pwd)"
 if [ -e "$t/textures" ]; then dit "$t/textures existe déjà : déplacez-le d'abord." "$t/textures is already there: move it away first." >&2; exit 1; fi
+if [ -n "${SPARTAN_ATELIER:-}" ]; then  # l'AppImage apporte tout : Python et ses bibliothèques, la table et le modèle
+  exec nice -n 19 "$SPARTAN_ATELIER/python/bin/python3" -X utf8 "$ici/textures/faire.py" "$iso" "$SPARTAN_ATELIER/kit/pcsx2-gs/pcsx2/GS/GSTables.cpp" "$SPARTAN_ATELIER/modele/realesrgan-x4plus-anime" "$t"
+fi
 # textures.ps1 lit ces deux lignes : les mêmes fichiers sous Windows
 table=https://raw.githubusercontent.com/exoteric33/ps2-native-recomp/12a0107137fe7796114ffd8bb17d3bbff0625846/pcsx2-gs/pcsx2/GS/GSTables.cpp
 archive=https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip; empreinte=e5aa6eb131234b87c0c51f82b89390f5e3e642b7b70f2b9bbe95b6a285a40c96

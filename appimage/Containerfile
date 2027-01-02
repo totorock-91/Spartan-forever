@@ -1,0 +1,11 @@
+# Où se fabrique l'AppImage. Une base volontairement ancienne (glibc 2.35, 2022) : ce qui s'y compile marche sur tous les Linux plus récents. Sa bibliothèque C++ est
+# trop vieille pour le kit, qui prend alors celle de LLVM, comme sous Windows.
+FROM docker.io/library/ubuntu:22.04
+RUN apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends ca-certificates curl gpg > /dev/null \
+ && curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm.gpg \
+ && echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] https://apt.llvm.org/jammy/ llvm-toolchain-jammy-20 main" > /etc/apt/sources.list.d/llvm.list \
+ && apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends clang-20 lld-20 llvm-20 libc++-20-dev libc++abi-20-dev \
+    git make file patchelf squashfs-tools zstd unzip xz-utils python3 gawk pkg-config libstdc++-12-dev libgcc-12-dev \
+    libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libwayland-dev wayland-protocols libxkbcommon-dev libegl-dev libgl-dev libgles-dev \
+    libdrm-dev libgbm-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev libibus-1.0-dev libdecor-0-dev > /dev/null && rm -rf /var/lib/apt/lists/*
+ENV PATH=/usr/lib/llvm-20/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin

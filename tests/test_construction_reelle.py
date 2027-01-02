@@ -1,5 +1,7 @@
 """La vraie construction par setup.sh ou setup.cmd, avec un jeu inventé : tout se télécharge, se corrige et se compile comme chez un joueur, puis le programme obtenu tourne.
-Il faut Internet, 5 Go et dix minutes ou plus : CONSTRUCTION=<dossier de travail> pytest tests/test_construction_reelle.py"""
+Il faut Internet, 5 Go et dix minutes ou plus : CONSTRUCTION=<dossier de travail> pytest tests/test_construction_reelle.py
+Avec APPIMAGE_ESSAI=<l'AppImage> à la place, c'est elle qui construit, comme RecompLauncher la lance : ni Internet, ni conteneur, en une minute ou deux."""
+import json
 import os
 import re
 import shutil
@@ -8,11 +10,13 @@ import struct
 import subprocess
 import time
 import zlib
+from pathlib import Path
 
 import pytest
 from conftest import JEU, OUTILS, RACINE, image_disque
 
-pytestmark = pytest.mark.skipif(not os.environ.get('CONSTRUCTION'), reason='CONSTRUCTION ne donne pas de dossier de travail : 5 Go, dix minutes ou plus')
+APPIMAGE = os.environ.get('APPIMAGE_ESSAI', '')
+pytestmark = pytest.mark.skipif(not (APPIMAGE or os.environ.get('CONSTRUCTION')), reason='ni CONSTRUCTION=<dossier de travail> (5 Go, dix minutes ou plus), ni APPIMAGE_ESSAI')
 WINDOWS = os.name == 'nt'
 
 
@@ -94,14 +98,37 @@ def memoire_lue(dit):
     return {int(adresse, 16) + 4 * i: int(v, 16) for adresse, mots in re.findall(r'^\[peek\] ([0-9A-F]+):((?: [0-9A-F]{8})+)', dit, re.M) for i, v in enumerate(mots.split())}
 
 
+def etat(dossier):
+    """chaque fichier, avec sa taille et sa date : ce que l'AppImage ne doit jamais changer chez elle, ni ailleurs"""
+    return sorted(f'{f.relative_to(dossier)} {f.lstat().st_size} {f.lstat().st_mtime_ns}' for f in dossier.rglob('*') if not f.is_dir() and 'recompdata' not in f.parts)
+
+
+def lance_appimage(appdir, *mots, avant=None, **env):
+    """comme RecompLauncher : dépliée, sans APPIMAGE, avec un dossier personnel vide et aucun outil de construction à portée"""
+    maison = appdir.parent / 'maison'
+    maison.mkdir(exist_ok=True)
+    if avant: avant.write_text('\n'.join(etat(appdir.parent)), encoding='utf-8')
+    (appdir / 'recompdata').mkdir(exist_ok=True)
+    propre = {k: v for k, v in os.environ.items() if k not in ('APPIMAGE', 'LD_LIBRARY_PATH', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME')}
+    return subprocess.run([str(appdir / 'AppRun'), *mots], cwd=appdir, capture_output=True, encoding='utf-8', errors='replace', stdin=subprocess.DEVNULL, timeout=1800, env={
+        **propre, 'PATH': '/usr/bin:/bin', 'HOME': str(maison), 'LANGUE': 'en', 'RECOMPLAUNCHER': '1', 'RECOMPLAUNCHER_DATA': str(appdir / 'recompdata'), 'APPDIR': str(appdir), **env})
+
+
 @pytest.fixture(scope='module')
 def construit(tmp_path_factory):
     """(ce que la construction a dit, son dossier de résultat, le faux disque) ; le projet est dans le dossier du faux disque"""
     ici = tmp_path_factory.mktemp('construction')
-    jeu, travail, disque = ici / 'Spartan-PC', os.path.abspath(os.environ['CONSTRUCTION']), ici / 'faux.iso'
-    shutil.copytree(OUTILS, jeu / 'outils', ignore=shutil.ignore_patterns('vu0', 'vu1', '__pycache__'))
-    for nom in ('VERSION', 'Spartan.sh', 'Spartan.cmd'): shutil.copy(os.path.join(JEU, nom), jeu)
-    shutil.copy(os.path.join(RACINE, 'setup.cmd' if WINDOWS else 'setup.sh'), ici)
+    jeu, disque = ici / 'Spartan-PC', ici / 'faux.iso'
+    if APPIMAGE:    # dépliée, dans un dossier au nom difficile
+        subprocess.run([os.path.abspath(APPIMAGE), '--appimage-extract'], cwd=ici, stdout=subprocess.DEVNULL, check=True)
+        (ici / "l'été & moi").mkdir()
+        appdir = (ici / 'squashfs-root').rename(ici / "l'été & moi" / 'spartan forever')
+        jeu = appdir / 'usr' / 'share' / 'spartan-forever' / 'Spartan-PC'
+    else:
+        travail = os.path.abspath(os.environ['CONSTRUCTION'])
+        shutil.copytree(OUTILS, jeu / 'outils', ignore=shutil.ignore_patterns('vu0', 'vu1', '__pycache__'))
+        for nom in ('VERSION', 'Spartan.sh', 'Spartan.cmd'): shutil.copy(os.path.join(JEU, nom), jeu)
+        shutil.copy(os.path.join(RACINE, 'setup.cmd' if WINDOWS else 'setup.sh'), ici)
     # les seules étapes qui demandent le vrai disque : ses programmes graphiques, et les adresses de ses fonctions
     (jeu / 'outils' / 'programmes-vu.py').write_text('print("pas de programmes graphiques dans le faux jeu")\n')
     (jeu / 'outils' / 'entries.txt').write_text('')
@@ -110,6 +137,10 @@ def construit(tmp_path_factory):
     (jeu / 'outils' / 'pas-de-temps.pnach').write_text(''.join(    # les vraies instructions à deux versions sont celles du vrai jeu : ici, une seule, du faux
         f'patch=1,EE,E001000{double},extended,{DRAPEAU:08X}\npatch=1,EE,2{compte:07X},extended,{COMPTE | nombre:08X}\n' for double, nombre in ((1, 120), (0, 60))))
     disque.write_bytes(image_disque({'SYSTEM.CNF': b'BOOT2 = cdrom0:\\SLES_533.93;1\r\nVER = 1.01\r\nVMODE = PAL\r\n', 'SLES_533.93': programme}))
+    if APPIMAGE:
+        os.environ['LD_LIBRARY_PATH'] = str(appdir / 'usr' / 'lib')    # les essais lancent le programme directement, sans AppRun : SDL2 et shaderc sont là
+        r = lance_appimage(appdir, '--prepare', f'--game={disque}', avant=ici / 'avant.txt')
+        return r, str(appdir / 'recompdata'), str(disque)
     commande = ['cmd', '/d', '/c', 'setup.cmd', '-Yes', '-NoTextures', '-Work'] if WINDOWS else [str(ici / 'setup.sh'), '--yes', '--no-textures', '--work']
     env = {**os.environ, 'SPARTAN_SANS_PAUSE': '1', 'SPARTAN_MENU': str(ici / 'menu'), 'LANGUE': 'en'}    # l'entrée du menu va là, pas chez celui qui lance ce test
     r = subprocess.run([*commande, travail], cwd=ici, env=env, capture_output=True, encoding='oem' if WINDOWS else 'utf-8', errors='replace', stdin=subprocess.DEVNULL)
@@ -119,11 +150,33 @@ def construit(tmp_path_factory):
 def test_tout_se_construit(construit):
     r, resultat, _ = construit
     assert r.returncode == 0, r.stdout[-6000:] + r.stderr[-6000:]
-    attendus = {'windows/ps2run.exe', 'Spartan.exe'} if WINDOWS else {'linux/ps2run', 'windows/ps2run.exe'}
+    attendus = {'windows/ps2run.exe', 'Spartan.exe'} if WINDOWS else {'linux/ps2run'} if APPIMAGE else {'linux/ps2run', 'windows/ps2run.exe'}
     with open(os.path.join(resultat, 'version.txt'), encoding='utf-8') as f:
         assert set(re.findall(r'^[0-9a-f]{64}  (\S+)$', f.read(), re.M)) == attendus
 
 
+@pytest.mark.skipif(not APPIMAGE, reason='pas une AppImage')
+def test_l_appimage_n_ecrit_que_dans_recompdata(construit):
+    """RecompLauncher remplace tout le reste à chaque version, et ne sait ni garder ni effacer ce qui serait ailleurs"""
+    r, donnees, disque = construit
+    appdir = Path(donnees).parent
+    avant = (Path(disque).parent / 'avant.txt').read_text(encoding='utf-8').splitlines()
+    assert r.returncode == 0 and set(etat(appdir.parent)) ^ set(avant) == set()
+    with open(appdir / 'recomplauncher.json', encoding='utf-8') as f: fiche = json.load(f)
+    for d in fiche['prepare']['done']: assert os.path.isfile(d.replace('{data}', donnees))
+    assert os.path.isfile(os.path.join(donnees, 'partie', 'keys.ini')) and not os.path.exists(os.path.join(donnees, 'cache', 'kit'))    # 400 Mo de sources, qui ne servent plus
+    r = lance_appimage(appdir, '--prepare', f'--game={disque}')
+    assert r.returncode == 0 and [x for x in r.stdout.splitlines() if x.startswith('progress')] == ['progress 0.01 Checking', 'progress 1 Already built'], r.stdout + r.stderr
+
+
+@pytest.mark.skipif(not APPIMAGE, reason='pas une AppImage')
+def test_l_appimage_en_un_seul_fichier(tmp_path):
+    """comme chez un joueur sans lanceur ; sans FUSE, elle se déplie elle-même"""
+    r = subprocess.run([os.path.abspath(APPIMAGE), '--version'], capture_output=True, encoding='utf-8', env={**os.environ, 'APPIMAGE_EXTRACT_AND_RUN': '1', 'HOME': str(tmp_path), 'LANGUE': 'en'})
+    assert r.stdout.startswith('Spartan-forever ') and 'version unknown' in r.stdout    # rien n'est encore construit dans ce dossier personnel
+
+
+@pytest.mark.skipif(bool(APPIMAGE), reason='une AppImage ne met rien dans le menu')
 def test_tout_est_en_place(construit):
     """le programme dans le dossier du jeu, et de quoi le lancer"""
     r, _, disque = construit
@@ -218,6 +271,7 @@ def test_boutons_de_la_manette(construit, tmp_path, boutons, couleur, phrase):
     assert b''.join(struct.pack('<I', memoire[place + i]) for i in range(0, 32, 4)).rstrip(b'\0') == phrase
 
 
+@pytest.mark.skipif(bool(APPIMAGE), reason="l'AppImage ne fait que le programme Linux")
 def test_la_bonne_puce_graphique_sous_windows(construit):
     """les pilotes de NVIDIA et d'AMD donnent la puce rapide d'un portable aux programmes qui exportent ces deux noms"""
     with open(os.path.join(construit[1], 'windows', 'ps2run.exe'), 'rb') as f: programme = f.read()
@@ -240,7 +294,7 @@ def test_120_images(construit, tmp_path, pas):
     assert memoire[TEMOIN] == pas and memoire[DRAPEAU] & 0xffff == (pas == 120)    # chaque cadence a pris sa version de l'instruction
 
 
-@pytest.mark.skipif(WINDOWS, reason='conteneur de Linux')
+@pytest.mark.skipif(WINDOWS or bool(APPIMAGE), reason='conteneur de Linux')
 def test_un_conteneur_s_arrete_avec_ce_qui_l_a_lance(construit, tmp_path):
     """RecompLauncher tue tout le groupe d'un coup quand le joueur annule ; un conteneur n'en fait pas partie"""
     with open(os.path.join(OUTILS, 'construire.sh'), encoding='utf-8') as f: script = f.read()
@@ -268,7 +322,7 @@ def test_le_programme_linux_demarre_aussi_sur_un_systeme_plus_ancien(construit):
     def readelf(option):
         return subprocess.run(['readelf', option, '-W', programme], check=True, capture_output=True, encoding='utf-8', env={**os.environ, 'LC_ALL': 'C'}).stdout
     versions = readelf('--version-info')
-    assert max(tuple(map(int, v.split('.'))) for v in re.findall(r'Name: GLIBC_([0-9.]+)', versions)) <= (2, 39)    # Ubuntu 24.04, Debian 13
+    assert max(tuple(map(int, v.split('.'))) for v in re.findall(r'Name: GLIBC_([0-9.]+)', versions)) <= ((2, 35) if APPIMAGE else (2, 39))    # Ubuntu 22.04, ou Ubuntu 24.04 et Debian 13
     assert 'GLIBCXX' not in versions
     demandees = re.findall(r'NEEDED.*\[(.+)\]', readelf('--dynamic'))
     assert set(demandees) <= {'libSDL2-2.0.so.0', 'libm.so.6', 'libc.so.6', 'ld-linux-x86-64.so.2'}, demandees
