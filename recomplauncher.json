@@ -1,0 +1,201 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Spartan-forever",
+  "repo": "totorock-91/Spartan-forever",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your disc image (.iso) of the European PlayStation 2 release, serial SLES-53393",
+      "help": "Sold in Europe and Australia, in English, French, German, Spanish and Italian. Other editions do not work.",
+      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "check": { "ids": ["SLES-53393"], "iso9660": "SLES_533.93" },
+      "dumps": [{ "name": "Europe", "size": 2199420928, "crc32": "68b88a61" }]
+    }
+  ],
+  "prepare": {
+    "program": ["setup.cmd", "setup.sh"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Builds the game from your disc, in 5 to 10 minutes. The first time, it downloads the build tools too.",
+    "done": ["{data}/construit.txt"],
+    "options": [
+      {
+        "id": "textures",
+        "label": "Textures four times larger, and the Xbox buttons",
+        "note": "Made from your disc, on the processor: half an hour on a fast PC, more on a laptop. Takes about 3 GB more.",
+        "default": false,
+        "args": ["--textures"]
+      }
+    ]
+  },
+  "start": {
+    "program": ["Spartan-PC/Spartan.cmd", "Spartan-PC/Spartan.sh"],
+    "args": ["--disc", "{input:game}"],
+    "opens": "game"
+  },
+  "saves": ["{data}/partie/spartan.ps2"],
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [{ "path": "{data}/partie/keys.ini" }],
+      "ensure": { "renderer": "pcsx2", "scale": "4", "widescreen": "on" }
+    }
+  ],
+  "settings": [
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "group": "Picture",
+      "help": "What the game draws at. 1× is the console's own. Go down if the game is too slow.",
+      "choices": [
+        { "label": "1× (512 × 448)", "set": { "scale": "1" } },
+        { "label": "2× (1024 × 896)", "set": { "scale": "2" } },
+        { "label": "3× (1536 × 1344)", "set": { "scale": "3" } },
+        { "label": "4× (2048 × 1792)", "set": { "scale": "4" } },
+        { "label": "5× (2560 × 2240)", "set": { "scale": "5" } },
+        { "label": "6× (3072 × 2688)", "set": { "scale": "6" } },
+        { "label": "7× (3584 × 3136)", "set": { "scale": "7" } },
+        { "label": "8× (4096 × 3584)", "set": { "scale": "8" } }
+      ],
+      "defaults": { "scale": "4" }
+    },
+    {
+      "id": "rate",
+      "label": "Pictures a second",
+      "group": "Picture",
+      "help": "120 is for a screen of 120 Hz or more and a fast PC. The game keeps its speed, and goes back to 60 when the PC cannot keep up.",
+      "choices": [
+        { "label": "60, as on the console", "set": { "double_rate": "off" } },
+        { "label": "120", "set": { "double_rate": "on" } }
+      ],
+      "defaults": { "double_rate": "off" }
+    },
+    {
+      "id": "shape",
+      "label": "Picture shape",
+      "group": "Picture",
+      "help": "16:9 shows more at the sides. Menus and texts keep their shape.",
+      "choices": [
+        { "label": "16:9", "set": { "widescreen": "on" } },
+        { "label": "4:3, as on the console", "set": { "widescreen": "off" } }
+      ],
+      "defaults": { "widescreen": "on" }
+    },
+    {
+      "id": "look",
+      "label": "Picture look",
+      "group": "Picture",
+      "help": "Crisp shows hard pixels, Sharp sharpens the picture. F2 changes it in the game.",
+      "choices": [
+        { "label": "Soft", "set": { "look": "sharp_edges" } },
+        { "label": "Crisp", "set": { "look": "crisp" } },
+        { "label": "Sharp", "set": { "look": "sharp" } }
+      ],
+      "defaults": { "look": "sharp_edges" }
+    },
+    {
+      "id": "window",
+      "label": "Window",
+      "group": "Picture",
+      "in": "args",
+      "help": "How the game starts from the desktop. F11 switches while you play.",
+      "choices": [
+        { "label": "In a window", "args": [] },
+        { "label": "Full screen", "args": ["--fullscreen"] }
+      ]
+    },
+    {
+      "id": "fps",
+      "label": "Frame rate counter",
+      "group": "Picture",
+      "help": "Small, in the top left corner. F3 shows or hides it in the game.",
+      "choices": [
+        { "label": "Off", "set": { "fps_counter": "off" } },
+        { "label": "On", "set": { "fps_counter": "on" } }
+      ],
+      "defaults": { "fps_counter": "off" }
+    },
+    {
+      "id": "volume",
+      "label": "Volume",
+      "group": "Sound",
+      "help": "In percent. 100 is the game's own loudness.",
+      "slider": { "key": "volume", "min": 0, "max": 100, "step": 5, "format": "%g" },
+      "defaults": { "volume": "100" }
+    },
+    {
+      "id": "background",
+      "label": "Sound in the background",
+      "group": "Sound",
+      "help": "Whether you still hear the game while another window is in front.",
+      "choices": [
+        { "label": "Keep playing", "set": { "mute_in_background": "off" } },
+        { "label": "Mute", "set": { "mute_in_background": "on" } }
+      ],
+      "defaults": { "mute_in_background": "off" }
+    },
+    {
+      "id": "mouse",
+      "label": "Mouse camera speed",
+      "group": "Mouse",
+      "help": "How far the camera turns when you move the mouse.",
+      "slider": { "key": "mouse_speed", "min": 0.1, "max": 5, "step": 0.1, "format": "%g" },
+      "defaults": { "mouse_speed": "1" }
+    },
+    {
+      "id": "invert",
+      "label": "Invert the mouse camera",
+      "group": "Mouse",
+      "help": "Turns a direction of the mouse round.",
+      "choices": [
+        { "label": "Off", "set": { "mouse_invert": "off" } },
+        { "label": "Up and down", "set": { "mouse_invert": "y" } },
+        { "label": "Left and right", "set": { "mouse_invert": "x" } },
+        { "label": "Both", "set": { "mouse_invert": "both" } }
+      ],
+      "defaults": { "mouse_invert": "off" }
+    }
+  ],
+  "folders": {
+    "logs": [{ "path": "{data}/partie/logs" }],
+    "data": [{ "path": "{data}" }]
+  },
+  "actions": [
+    {
+      "id": "data",
+      "label": "Open Game Data",
+      "help": "Your memory card, settings, quick saves and logs (partie), and the textures. Keep this folder to yourself: it contains the game.",
+      "open": "data"
+    },
+    {
+      "id": "tools",
+      "label": "Delete Build Tools",
+      "help": "Makes room on the drive. The game still plays, but the next update takes longer to build.",
+      "clear": "data/cache"
+    }
+  ],
+  "exit_codes": {
+    "2": "One of the game's launch options is not one it knows.",
+    "20": "The game is not built yet. Set it up again on the game's page.",
+    "21": "It could not find your disc image, or it is not the European game (SLES-53393). Pick it again on the game's page.",
+    "22": "The library SDL2 is missing. Install it from your system's software: libsdl2-2.0-0 on Debian and Ubuntu, SDL2 on Fedora, sdl2-compat on Arch.",
+    "23": "This Linux is too old for the game. It needs Ubuntu 24.04, Debian 13, Fedora 40 or a system as recent (glibc 2.39)."
+  },
+  "looks": {
+    "allowed": false,
+    "reason": "The game has looks of its own: press F2 while you play, or choose one under Picture look."
+  },
+  "system": {
+    "windows": { "version": "10" },
+    "linux": { "glibc": "2.39" },
+    "minimum": {
+      "os": "Windows 10 or 11, or a Linux from 2024 or later: Ubuntu 24.04, Debian 13, Fedora 40, Arch, Bazzite",
+      "cpu": "Intel Core since about 2013, or AMD Ryzen, with AVX2",
+      "cpu_features": ["avx2"],
+      "gpu": "A graphics card with Vulkan (Linux) or Direct3D 11 (Windows)",
+      "storage": "5 GB, or 8 GB with the textures"
+    }
+  }
+}
