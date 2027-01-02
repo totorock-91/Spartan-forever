@@ -166,12 +166,24 @@ def test_deja_construit(lanceur):
 @pytest.mark.parametrize('quoi', ['outils', 'disque', 'programme'])
 def test_ce_qui_change_est_reconstruit(lanceur, quoi):
     assert lanceur.prepare().returncode == 0
-    (lanceur.donnees / 'partie' / 'keys.ini').write_text('scale = 8\n')
+    reglages = lanceur.donnees / 'partie' / 'keys.ini'
+    reglages.write_text(reglages.read_text().replace('scale = 4\n', 'scale = 8\n').replace('l3          = X\n', 'l3          = P\n'))
+    avant = reglages.read_text()
     if quoi == 'outils': (lanceur.dossier / 'Spartan-PC' / 'outils' / 'corrections' / 'sols-nets.patch').write_text('une autre version')
     if quoi == 'disque': os.utime(lanceur.disque, (1, 1))
     if quoi == 'programme': lanceur.programme.unlink()    # un antivirus, par exemple
     assert lanceur.prepare(SORTE='deux').returncode == 0 and lanceur.appels() == 2
-    assert lanceur.programme.read_text().strip() == 'programme deux' and (lanceur.donnees / 'partie' / 'keys.ini').read_text() == 'scale = 8\n'
+    assert lanceur.programme.read_text().strip() == 'programme deux' and reglages.read_text() == avant and 'scale = 8\n' in avant
+
+
+def test_reglages_ecrits_par_recomplauncher_avant_l_installation(lanceur):
+    """il crée keys.ini dès que le joueur choisit son disque, avec ses seuls réglages : sans les autres lignes, rien n'expliquerait les touches"""
+    (lanceur.donnees / 'partie').mkdir(parents=True)
+    (lanceur.donnees / 'partie' / 'keys.ini').write_text('renderer=pcsx2\nscale=6\nwidescreen = off\ndouble_rate=on\nnouveau=oui\n')
+    assert lanceur.prepare().returncode == 0
+    lignes = (lanceur.donnees / 'partie' / 'keys.ini').read_text().splitlines()
+    assert {'renderer = pcsx2', 'scale = 6', 'widescreen = off', 'double_rate = on', 'nouveau = oui', 'mouse_stick = camera'} <= set(lignes)
+    assert lignes[0].startswith('# keys.ini') and 'scale = 4' not in lignes and '# double_rate = on' not in lignes
 
 
 def test_un_echec_se_dit_et_recommence(lanceur):

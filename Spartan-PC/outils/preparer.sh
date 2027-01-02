@@ -56,6 +56,20 @@ fait_textures() {
   mv "$atelier/liste" "$liste"; rm -rf "$atelier"
 }
 
+complete_reglages() {  # RecompLauncher peut écrire keys.ini avant nous, avec ses seuls réglages : ils passent dans le fichier entier, qui explique les autres et les touches
+  local f="$donnees/partie/keys.ini" nom valeur
+  if grep -qs '^# keys.ini' "$f"; then return; fi
+  mkdir -p "$donnees/partie"; cp "$jeu/outils/keys-depart.ini" "$f.neuf"
+  if [ -e "$f" ]; then
+    while IFS='=' read -r nom valeur; do
+      nom="${nom//[[:space:]]/}"; valeur="$(sed -E 's/^[[:space:]]+|[[:space:]]+$//g' <<< "$valeur")"
+      if ! [[ $nom =~ ^[a-z0-9_]+$ && $valeur =~ ^[A-Za-z0-9_.,+:\ -]*$ ]]; then continue; fi
+      if grep -qE "^(# )?$nom *=" "$f.neuf"; then sed -i -E "s/^(# )?$nom *=.*/$nom = $valeur/" "$f.neuf"; else echo "$nom = $valeur" >> "$f.neuf"; fi
+    done < "$f"
+  fi
+  mv "$f.neuf" "$f"
+}
+
 # RecompLauncher a vérifié le disque ; un autre lanceur, peut-être pas. « wrong-input game » rouvre la ligne où le joueur choisit son image
 if [ ! -f "$iso" ] || ! bon_disque "$iso"; then
   raison_fr="Ce n'est pas l'image du jeu européen (SLES-53393), la seule que ces outils connaissent."
@@ -115,8 +129,7 @@ prepare() {
     [ -n "${SPARTAN_ATELIER:-}" ] || echo "progress 0.02 $(dit "Téléchargement des outils de construction" "Downloading the build tools")"
     suivre 2 "$fin" "$construire" "$iso" "$travail"
     menage; "$jeu/outils/installer.sh" "$travail"
-    # avant RecompLauncher, qui n'y change que les réglages de sa page
-    if [ ! -e "$donnees/partie/keys.ini" ]; then mkdir -p "$donnees/partie"; cp "$jeu/outils/keys-depart.ini" "$donnees/partie/keys.ini"; fi
+    complete_reglages
     echo "$voulu" > "$donnees/construit.txt"; debut=$fin
   fi
   if [ "$textures" = 0 ]; then retire_textures
